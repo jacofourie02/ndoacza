@@ -1431,6 +1431,8 @@
                 <li><code>congregation</code>: the congregation's existing name, spelled as supplied by the administrator. Do not enter a new name or guess the spelling.</li>
               </ul>
               <p><code>email</code> and <code>contact_number</code> are optional contact details for the member. Enter the member's email address in <code>email</code> and phone number in <code>contact_number</code>. Initials and address are also optional. The examples below use made-up values; replace every example value with verified information before returning a file.</p>
+              <p>For an initial directory with incomplete individual records, select <strong>Allow incomplete individual records</strong> below. Each row still needs a role, surname, ID/passport number, congregation, and either a first name or initials. A Priest can be left blank and allocated later. Family and child relationships must be entered separately later; each imported row is treated as one individual.</p>
+              <p>An incomplete individual file can contain just these headings: <code>role_group</code>, <code>initials</code>, <code>surname</code>, <code>id_number</code>, <code>congregation</code>, <code>address</code>, and <code>family_type</code>. Use <code>Single Member</code> or leave <code>family_type</code> blank. This mode supports Brother, Sister, Underdeacon, Underdeacon Sister, Youth, and Child, but not Priest, Elder, or higher officer records. Duplicate ID/passport numbers are reported and not imported again.</p>
 
               <h4>3. Name the responsible officer</h4>
               <p>In <code>responsible_officer_surname</code>, enter the active officer who is responsible for that person. The officer must already be in the directory. A surname is usually enough; if more than one eligible officer has that surname, enter the officer's first name and surname instead.</p>
@@ -1508,6 +1510,7 @@
             <p class="muted-note">Excel export groups the directory by congregation and preserves leading zeros. Use the Member Update File to edit existing records; use CSV or Excel import for new records.</p>
             <button type="button" onclick="loadDashboardData()" class="btn btn-secondary">Refresh Directory</button>
           </div>
+          <label class="radio-label" style="margin-top:8px;"><input type="checkbox" id="csv-allow-incomplete" style="width:auto;"> Allow incomplete individual records (missing first names and Priest allocations)</label>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;">
             <button type="button" id="member-update-export-button" onclick="exportMemberUpdateWorkbook()" class="btn btn-secondary">Download Member Update File (Excel)</button>
             <label for="member-update-file-input">Upload edited update file:</label>
@@ -2298,15 +2301,16 @@
             </div>
           </div>
           <div id="report-tithes-table-section" class="dash-card report-general-card report-layout-item" data-report-layout-item>
-            <h4 style="margin-top:20px; font-size:0.95rem;">Tithes Allocation per Congregation (Officer Tithes, Member(s) Tithes, &amp; Unallocated)</h4>
+            <h4 style="margin-top:20px; font-size:0.95rem;">Tithes Allocation per Congregation</h4>
+            <p class="muted-note">Unrecognised allocations are included in totals under Needs review. Correct them in the Tithes module.</p>
             <p class="muted-note">Tithes Total for Reporting Period: <strong id="report-overall-tithes-total" style="color:var(--success);font-size:1.05rem;">R 0.00</strong></p>
             <div style="overflow-x:auto;">
               <table style="width:100%;border-collapse:collapse;">
-                <thead><tr><th style="text-align:left;padding:8px;">Congregation</th><th style="text-align:right;padding:8px;">Officer Tithes</th><th style="text-align:right;padding:8px;">Member(s) Tithes</th><th style="text-align:right;padding:8px;">Unallocated</th><th style="text-align:right;padding:8px;">Total</th></tr></thead>
+                <thead><tr><th style="text-align:left;padding:8px;">Congregation</th><th style="text-align:right;padding:8px;">Officer Tithes</th><th style="text-align:right;padding:8px;">Member(s) Tithes</th><th style="text-align:right;padding:8px;">Unallocated</th><th style="text-align:right;padding:8px;">Needs review</th><th style="text-align:right;padding:8px;">Total</th></tr></thead>
                 <tbody id="report-tithes-by-congregation">
-                  <tr><td colspan="5" class="muted-note" style="padding:8px;">Tithe totals will appear when reports load.</td></tr>
+                  <tr><td colspan="6" class="muted-note" style="padding:8px;">Tithe totals will appear when reports load.</td></tr>
                 </tbody>
-                <tfoot><tr><th style="text-align:left;padding:8px;">Overseership Total</th><th id="report-tithes-officer-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-allocated-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-unallocated-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-overseership-total" style="text-align:right;padding:8px;">R 0.00</th></tr></tfoot>
+                <tfoot><tr><th style="text-align:left;padding:8px;">Overseership Total</th><th id="report-tithes-officer-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-allocated-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-unallocated-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-review-total" style="text-align:right;padding:8px;">R 0.00</th><th id="report-tithes-overseership-total" style="text-align:right;padding:8px;">R 0.00</th></tr></tfoot>
               </table>
             </div>
           </div>
@@ -2379,7 +2383,7 @@
             </div>
             <div class="apostle-panel">
               <h4 class="apostle-panel-heading">Tithes by Overseership</h4>
-              <p class="muted-note apostle-chart-description">Trend for the selected period, excluding Apostleship 100. Exact amounts are also shown in the By Overseership table below.</p>
+              <p class="muted-note apostle-chart-description">Calendar-month totals within the selected dates, excluding Apostleship 100. The first and last months may be partial; period totals are shown in the By Overseership table below.</p>
               <p id="apostle-overseership-tithe-status" class="muted-note" role="status" aria-live="polite"></p>
               <div id="apostle-overseership-tithe-chart-area" hidden style="height:450px;"><canvas id="apostle-overseership-tithe-chart" role="img" aria-label="Tithes by Overseership for the selected period"></canvas></div>
             </div>
@@ -2564,6 +2568,7 @@
           <div class="radio-group">
             <label class="radio-label"><input type="radio" name="edit-is-auxiliary-power" value="true" onchange="toggleAuxiliaryPowerDropdown('edit')"> Yes</label>
             <label class="radio-label"><input type="radio" name="edit-is-auxiliary-power" value="false" onchange="toggleAuxiliaryPowerDropdown('edit')"> No</label>
+            <label class="radio-label"><input type="radio" name="edit-is-auxiliary-power" value="" onchange="toggleAuxiliaryPowerDropdown('edit')"> Not recorded</label>
           </div>
         </div>
         <div class="form-group" id="edit-auxiliary-power-role-group" style="display:none;">
@@ -2616,9 +2621,9 @@
 
         <div class="form-group">
           <label>Has a Will?</label>
-          <div class="radio-group"><label class="radio-label"><input type="radio" name="edit-has-will" id="edit-will-yes" value="true"> Yes</label><label class="radio-label"><input type="radio" name="edit-has-will" id="edit-will-no" value="false"> No</label></div>
+          <div class="radio-group"><label class="radio-label"><input type="radio" name="edit-has-will" id="edit-will-yes" value="true"> Yes</label><label class="radio-label"><input type="radio" name="edit-has-will" id="edit-will-no" value="false"> No</label><label class="radio-label"><input type="radio" name="edit-has-will" id="edit-will-unknown" value=""> Not recorded</label></div>
         </div>
-        <div class="form-group"><label>Burial Fund</label><select id="edit-burial-fund"><option value="None">None</option><option value="OAC Burial Fund">OAC Burial Fund</option><option value="Other">Other</option></select></div>
+        <div class="form-group"><label>Burial Fund</label><select id="edit-burial-fund"><option value="">Not recorded</option><option value="None">None</option><option value="OAC Burial Fund">OAC Burial Fund</option><option value="Other">Other</option></select></div>
 
         <div class="form-group"><label>Contact Number</label><input type="text" id="edit-contact" placeholder="e.g. 071 234 5678"></div>
         <div class="form-group"><label>Address</label><input type="text" id="edit-address" placeholder="e.g. 12 Main Road, Pretoria"></div>
@@ -3263,7 +3268,7 @@
           loginWrapper.style.display = 'none';
           appContainer.style.display = 'block';
           resetIdleTimer();
-          if (!isUnderdeacon() && !isSundaySchoolOnlyPriest()) subscribeToMemberChanges();
+          if (!isApostle) subscribeToMemberChanges();
           const requestedView = new URLSearchParams(window.location.search).get('view');
           const allowedViews = new Set([
             'view-my-information',
@@ -3460,6 +3465,7 @@
 
     async function handleLogout() {
       if (idleTimer) clearTimeout(idleTimer);
+      if (membersRefreshTimer) { clearTimeout(membersRefreshTimer); membersRefreshTimer = null; }
       if (membersChannel) { supabaseClient.removeChannel(membersChannel); membersChannel = null; }
       myInformationRequest++;
       document.getElementById('my-info-form').reset();
@@ -3651,7 +3657,7 @@
         if (document.getElementById('view-account-invitations').classList.contains('active')) {
           await loadAccountInvitationCandidates();
         }
-        if (!isUnderdeacon()) subscribeToMemberChanges();
+        if (!isApostle) subscribeToMemberChanges();
       } catch (error) {
         selector.value = String(currentUserProfile.overseership_id);
         window.alert(`Could not switch overseership: ${error.message || 'Unexpected error.'}`);
@@ -3803,6 +3809,7 @@
       const detailedAttendance = table === 'attendance_records' && Array.isArray(record.attendees);
       Object.entries(record).forEach(([field, value]) => {
         if (RECORD_EDIT_EXCLUDED_FIELDS.has(field) || identityFields.has(field) ||
+            (table === 'tithes' && (field === 'allocation_type' || field === 'is_unallocated')) ||
             field.endsWith('_id') || (table === 'attendance_records' && field === 'attendees') ||
             (detailedAttendance && field === 'family_members_count') ||
             (value !== null && typeof value === 'object')) return;
@@ -3828,6 +3835,66 @@
         group.append(label, input);
         form.appendChild(group);
       });
+      if (table === 'tithes') {
+        form.dataset.titheCongregation = String(record.congregation_id || '');
+        const allocationGroup = document.createElement('div');
+        allocationGroup.className = 'form-group';
+        const allocationLabel = document.createElement('label');
+        allocationLabel.textContent = 'Allocation type';
+        const allocation = document.createElement('select');
+        allocation.id = 'edit-tithe-allocation-type';
+        allocationLabel.htmlFor = allocation.id;
+        allocation.dataset.titheAllocation = '';
+        allocation.dataset.originalCategory = findTitheAllocationCategory(record.allocation_type) || '';
+        const categories = [
+          ['', `Needs review: ${record.allocation_type || '(empty)'}`],
+          ['allocated', 'Member(s) Tithes'], ['officer', 'Officer Tithes'], ['unallocated', 'Unallocated Tithe']
+        ];
+        categories.forEach(([value, text]) => {
+          if (!value && allocation.dataset.originalCategory) return;
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = text;
+          allocation.appendChild(option);
+        });
+        allocation.value = allocation.dataset.originalCategory;
+        allocationGroup.append(allocationLabel, allocation);
+        form.appendChild(allocationGroup);
+
+        const officerGroup = document.createElement('div');
+        officerGroup.className = 'form-group';
+        const officerLabelElement = document.createElement('label');
+        officerLabelElement.textContent = 'Allocated officer / Priest';
+        const officer = document.createElement('select');
+        officer.id = 'edit-tithe-allocated-officer';
+        officerLabelElement.htmlFor = officer.id;
+        officer.dataset.titheOfficer = '';
+        officer.dataset.originalOfficer = String(record.allocated_priest_id || '');
+        const emptyOption = document.createElement('option');
+        emptyOption.value = '';
+        emptyOption.textContent = '-- Select Officer --';
+        officer.appendChild(emptyOption);
+        const eligible = cachedPriestsAndUnderdeacons.filter(person =>
+          officerServesCongregation(person, record.congregation_id));
+        if (officer.dataset.originalOfficer && !eligible.some(person => String(person.member_id) === officer.dataset.originalOfficer)) {
+          const existing = document.createElement('option');
+          existing.value = officer.dataset.originalOfficer;
+          existing.textContent = 'Current officer (no longer eligible)';
+          officer.appendChild(existing);
+        }
+        eligible.forEach(person => {
+          const option = document.createElement('option');
+          option.value = String(person.member_id);
+          option.textContent = officerLabel(person);
+          officer.appendChild(option);
+        });
+        officer.value = officer.dataset.originalOfficer;
+        const showOfficer = () => { officerGroup.style.display = allocation.value === 'allocated' ? 'flex' : 'none'; };
+        allocation.addEventListener('change', showOfficer);
+        showOfficer();
+        officerGroup.append(officerLabelElement, officer);
+        form.appendChild(officerGroup);
+      }
       if (detailedAttendance) {
         const group = document.createElement('div');
         group.style.gridColumn = '1/-1';
@@ -3906,6 +3973,29 @@
             payload[input.dataset.field] = input.value;
           }
         });
+        if (table === 'tithes') {
+          const allocation = form.querySelector('[data-tithe-allocation]');
+          const officer = form.querySelector('[data-tithe-officer]');
+          const category = allocation.value;
+          const categoryChanged = category !== allocation.dataset.originalCategory;
+          const officerChanged = officer.value !== officer.dataset.originalOfficer;
+          if (categoryChanged && !['allocated', 'officer', 'unallocated'].includes(category)) {
+            throw new Error('Select a valid allocation type.');
+          }
+          if (category === 'allocated' && (categoryChanged || officerChanged)) {
+            const eligible = cachedPriestsAndUnderdeacons.some(person =>
+              String(person.member_id) === officer.value &&
+              officerServesCongregation(person, form.dataset.titheCongregation));
+            if (!eligible) throw new Error('Select an active officer assigned to this congregation for Member(s) Tithes.');
+            payload.allocated_priest_id = officer.value;
+          } else if (categoryChanged) {
+            payload.allocated_priest_id = null;
+          }
+          if (categoryChanged) {
+            payload.allocation_type = category;
+            payload.is_unallocated = category === 'unallocated';
+          }
+        }
         const attendancePeople = form.querySelectorAll('.edit-attendance-person');
         if (attendancePeople.length) {
           payload.attendees = Array.from(attendancePeople)
@@ -4212,6 +4302,9 @@
       if (viewId === 'view-reporting') loadReportData();
       if (viewId === 'view-admin-activity') loadUserActivityLog();
       if (viewId === 'view-overseership-management') loadOverseershipManagement();
+      if (['view-activity-attendance', 'view-testimony', 'view-prophetic', 'view-shepherd'].includes(viewId)) {
+        void loadDashboardData();
+      }
     }
 
     function isAdministrator() {
@@ -4420,17 +4513,15 @@
       try {
         let candidates;
         if (isSystemAdmin) {
-          candidates = await fetchPriestAllocationPages('system_admin_list_unallocated_members');
+          candidates = await fetchPriestAllocationPages('system_admin_list_unallocated_members_with_initials');
         } else {
-          const { data, error } = await supabaseClient.rpc('list_priest_unallocated_members');
-          if (error) throw error;
-          candidates = data || [];
+          candidates = await fetchPriestAllocationPages('list_priest_unallocated_members_with_initials');
         }
         for (const candidate of candidates) {
           const row = document.createElement('tr');
           const fields = [
             candidate.congregation_name,
-            `${candidate.first_name || ''} ${candidate.surname || ''}`.trim(),
+            `${candidate.first_name || candidate.initials || ''} ${candidate.surname || ''}`.trim(),
             candidate.role_group,
             candidate.family_children
           ];
@@ -4530,7 +4621,7 @@
 
     async function claimPriestMember(candidate, priest = null) {
       if (priestAllocationBusy) return;
-      const name = `${candidate.first_name || ''} ${candidate.surname || ''}`.trim();
+      const name = `${candidate.first_name || candidate.initials || ''} ${candidate.surname || ''}`.trim();
       const priestName = priest ? `${priest.role_group} ${priest.first_name} ${priest.surname}` : '';
       if (!window.confirm(`Allocate ${name} and any linked active children to ${priest ? priestName : 'yourself'}?`)) return;
       priestAllocationBusy = true;
@@ -4860,7 +4951,6 @@
           totals.officerCount, zarFormatterFull.format(totals.tithes), totals.propheticFamilies, totals.propheticSouls
         ].map(cell).join('')}</tr>`
         : '';
-      renderApostleOverseershipTithes(groups);
       renderApostleDrill(groups);
     }
 
@@ -4878,33 +4968,56 @@
       ));
     }
 
-    function renderApostleOverseershipTithes(groups) {
+    async function loadApostleOverseershipTithes(start, end, requestId, groups) {
       const status = document.getElementById('apostle-overseership-tithe-status');
       const area = document.getElementById('apostle-overseership-tithe-chart-area');
-      clearApostleOverseershipTithes();
-      status.textContent = '';
-      const filtered = groups.filter(g => g.id !== '100');
+      const filtered = groups.filter(group => String(group.id) !== '100');
       if (!filtered.length) {
         status.textContent = 'No Overseerships found for this report.';
         return;
       }
       try {
+        const { data, error } = await supabaseClient.rpc('apostle_monthly_tithes_by_overseership', { p_start: start, p_end: end });
+        if (requestId !== apostleLoadRequestId) return;
+        if (error) throw error;
+        const knownIds = new Set(filtered.map(group => String(group.id)));
+        const amounts = new Map();
+        if (!Array.isArray(data)) throw new Error('The database returned invalid monthly Overseership tithe data.');
+        data.forEach(row => {
+          const month = row && row.month_start;
+          const id = row && row.overseership_id;
+          const key = `${month}|${id}`;
+          if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) ||
+              month < `${start.slice(0, 7)}-01` || month > `${end.slice(0, 7)}-01` ||
+              typeof id !== 'string' || !knownIds.has(id) || amounts.has(key) ||
+              row.total === null || row.total === '' || !Number.isFinite(Number(row.total))) {
+            throw new Error('The database returned invalid monthly Overseership tithe data.');
+          }
+          amounts.set(key, Number(row.total));
+        });
         if (typeof Chart === 'undefined') throw new Error('The chart library did not load. Amounts are available in the By Overseership table.');
-        const colourById = apostleOverseershipColours(filtered);
-        const labels = filtered.map(g => g.name);
+        const colourById = apostleOverseershipColours(groups);
+        const months = [];
+        for (let month = new Date(`${start.slice(0, 7)}-01T00:00:00Z`); month.toISOString().slice(0, 7) <= end.slice(0, 7); month.setUTCMonth(month.getUTCMonth() + 1)) {
+          months.push(month.toISOString().slice(0, 10));
+        }
+        const labels = months.map(month => new Intl.DateTimeFormat('en-ZA', {
+          month: 'short', year: 'numeric', timeZone: 'UTC'
+        }).format(new Date(`${month}T00:00:00Z`)));
         const datasets = filtered.map(group => {
-          const totals = sumApostleRows(group.rows);
+          const id = String(group.id);
           return {
             label: group.name,
-            data: [totals.tithes],
-            borderColor: colourById.get(String(group.id)),
-            backgroundColor: colourById.get(String(group.id)),
+            data: months.map(month => amounts.get(`${month}|${id}`) ?? 0),
+            borderColor: colourById.get(id),
+            backgroundColor: colourById.get(id),
             borderWidth: 2,
             pointRadius: 4,
-            tension: 0.3
+            tension: 0
           };
         });
-        area.style.height = '300px';
+        clearApostleOverseershipTithes();
+        area.style.height = '450px';
         area.hidden = false;
         apostleOverseershipTitheChart = new Chart(document.getElementById('apostle-overseership-tithe-chart'), {
           type: 'line',
@@ -4919,7 +5032,9 @@
             }
           }
         });
+        status.textContent = months.length === 1 ? 'One month is in the selected period.' : '';
       } catch (error) {
+        if (requestId !== apostleLoadRequestId) return;
         console.error('Could not render tithes by Overseership:', error);
         area.hidden = true;
         status.textContent = `Tithes by Overseership unavailable: ${error.message || 'Unexpected error.'}`;
@@ -5050,6 +5165,11 @@
     function renderApostleDrill(groups) {
       const panel = document.getElementById('apostle-drill');
       const contentArea = document.getElementById('apostle-drill-content');
+      if (apostleDrillTithesChart) {
+        apostleDrillTithesChart.destroy();
+        apostleDrillTithesChart = null;
+      }
+      contentArea.innerHTML = '';
       const group = apostleDrill && groups.find(item => item.id === apostleDrill.overseershipId);
       panel.hidden = !group;
       if (!group) return;
@@ -5058,8 +5178,6 @@
       document.getElementById('apostle-drill-tabs').innerHTML = APOSTLE_SECTIONS.map(item =>
         `<button type="button" class="btn btn-secondary apostle-tab" role="tab" aria-selected="${item.id === section}" onclick="openApostleDrill('${escapeHospitalHtml(group.id)}','${item.id}')">${escapeHospitalHtml(item.label)}</button>`
       ).join('');
-      contentArea.innerHTML = '';
-      
       if (section === 'tithes') {
         const start = document.getElementById('apostle-start-date').value;
         const end = document.getElementById('apostle-end-date').value;
@@ -5104,12 +5222,6 @@
 
     function renderApostleDrillTithesChart(group, start, end) {
       const content = document.getElementById('apostle-drill-content');
-      if (apostleDrillTithesChart) {
-        apostleDrillTithesChart.destroy();
-        apostleDrillTithesChart = null;
-      }
-      content.innerHTML = '';
-      
       try {
         if (typeof Chart === 'undefined') throw new Error('The chart library did not load.');
         const tithesData = group.rows.map(row => Number(row.tithes) || 0);
@@ -5119,7 +5231,7 @@
         const dateRange = new Intl.DateTimeFormat('en-ZA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(startDate) + ' to ' +
           new Intl.DateTimeFormat('en-ZA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(endDate);
         
-        const colourById = apostleOverseershipColours([group]);
+        const colourById = apostleOverseershipColours(groupApostleRowsByOverseership(apostleReport));
         const colour = colourById.get(String(group.id));
         const canvas = document.createElement('canvas');
         canvas.id = 'apostle-drill-tithes-chart';
@@ -5134,7 +5246,7 @@
               label: `Tithes (${dateRange})`,
               data: tithesData,
               borderColor: colour,
-              backgroundColor: colour + '33',
+              backgroundColor: colour,
               borderWidth: 2,
               pointRadius: 4,
               tension: 0.3
@@ -5149,6 +5261,7 @@
         });
       } catch (error) {
         console.error('Could not render drill-down tithes chart:', error);
+        content.textContent = `Congregation tithes chart unavailable: ${error.message || 'Unexpected error.'}`;
       }
     }
 
@@ -5219,6 +5332,7 @@
       clearApostleOverseershipTithes();
       clearApostleSoulsHistory();
       document.getElementById('apostle-tithe-chart-status').textContent = 'Loading monthly tithes...';
+      document.getElementById('apostle-overseership-tithe-status').textContent = 'Loading monthly Overseership tithes...';
       document.getElementById('apostle-souls-history-status').textContent = 'Loading daily soul totals...';
       if (!start || !end || start > end) {
         summary.hidden = true;
@@ -5237,6 +5351,7 @@
         renderApostleDashboard();
         await Promise.all([
           loadApostleTitheChart(start, end, requestId),
+          loadApostleOverseershipTithes(start, end, requestId, groupApostleRowsByOverseership(apostleReport)),
           loadApostleSoulsHistory(start, end, requestId, groupApostleRowsByOverseership(apostleReport))
         ]);
         if (requestId === apostleLoadRequestId) apostleExportPeriod = { start, end };
@@ -6224,6 +6339,42 @@
       toggleHierarchyFields('new');
     }
 
+    async function fetchTenantMembers(congregationIds, activeOnly = false) {
+      const members = [];
+      for (let offset = 0; offset < congregationIds.length; offset += 3) {
+        const groups = await Promise.all(congregationIds.slice(offset, offset + 3).map(async congregationId => {
+          const rows = [];
+          let expectedCount = null;
+          while (true) {
+            let query = supabaseClient.from('members').select('*', { count: 'exact' })
+              .eq('congregation_id', congregationId);
+            if (activeOnly) query = query.eq('is_active', true);
+            const { data, error, count } = await query.order('member_id').range(rows.length, rows.length + 999);
+            if (error) throw error;
+            if (!Array.isArray(data) || !Number.isInteger(count) ||
+                (expectedCount !== null && count !== expectedCount)) {
+              throw new Error('The member directory changed or could not be loaded completely. Refresh and try again.');
+            }
+            expectedCount = count;
+            rows.push(...data);
+            if (rows.length === count) return rows;
+            if (!data.length || rows.length > count) throw new Error('The member directory could not be loaded completely. Refresh and try again.');
+          }
+        }));
+        groups.forEach(group => members.push(...group));
+      }
+      return members;
+    }
+
+    function updateCachedOfficers(members) {
+      const active = members.filter(member => member.is_active && !member.is_deceased);
+      cachedPriests = active.filter(member => member.role_group && member.role_group.includes('Priest'));
+      cachedElders = active.filter(member => member.role_group && member.role_group.includes('Elder'));
+      cachedOverseers = active.filter(member => member.role_group && member.role_group.includes('Overseer'));
+      cachedPriestsAndUnderdeacons = active.filter(member => member.role_group &&
+        (member.role_group.includes('Priest') || member.role_group.includes('Underdeacon')));
+    }
+
     async function fetchDropdownData() {
       const overseershipId = getCurrentOverseershipId();
       const { data: congs, error: congregationError } = await supabaseClient
@@ -6268,15 +6419,7 @@
 
       const tenantCongregationIds = new Set(cachedCongregations.map(congregation => String(congregation.congregation_id)));
       const congregationIds = [...tenantCongregationIds];
-      const { data: officers, error: memberError } = congregationIds.length
-        ? await supabaseClient
-          .from('members')
-          .select('*')
-          .in('congregation_id', congregationIds)
-          .eq('is_active', true)
-        : { data: [], error: null };
-      if (memberError) throw memberError;
-      const all = officers || [];
+      const all = await fetchTenantMembers(congregationIds, true);
       if (all.some(member => !tenantCongregationIds.has(String(member.congregation_id)))) {
         throw new Error('The database returned members outside your assigned overseership. Access was blocked.');
       }
@@ -6287,10 +6430,7 @@
       if (officerAssignmentsError) throw officerAssignmentsError;
       cachedOfficerCongregationAssignments = officerAssignments || [];
       if (isUnderdeacon()) cachedMembers = all;
-      cachedPriests = all.filter(l => !l.is_deceased && l.role_group && l.role_group.includes('Priest'));
-      cachedElders = all.filter(l => !l.is_deceased && l.role_group && l.role_group.includes('Elder'));
-      cachedOverseers = all.filter(l => !l.is_deceased && l.role_group && l.role_group.includes('Overseer'));
-      cachedPriestsAndUnderdeacons = all.filter(l => !l.is_deceased && l.role_group && (l.role_group.includes('Priest') || l.role_group.includes('Underdeacon')));
+      updateCachedOfficers(all);
 
       populateMemberOfficerOptions('new');
       populateMemberOfficerOptions('edit');
@@ -6634,6 +6774,16 @@
       list.innerHTML = html || '<p class="muted-note">No children specified.</p>';
     }
 
+    function getUpdatedSisterState(familyType, currentMember) {
+      if (familyType !== 'family_unit') return { sister_is_active: false, sister_is_deceased: false };
+      const previousFamilyType = currentMember.family_type || (currentMember.is_family ? 'family_unit' : 'single_member');
+      if (previousFamilyType !== 'family_unit') return { sister_is_active: true, sister_is_deceased: false };
+      return {
+        sister_is_active: currentMember.sister_is_active !== false,
+        sister_is_deceased: Boolean(currentMember.sister_is_deceased)
+      };
+    }
+
     function getFamilyAdultCount(familyType, familyHead = null) {
       if (familyType === 'family_unit') {
         const headCount = familyHead?.is_deceased ? 0 : 1;
@@ -6701,7 +6851,7 @@
         assigned_priest_id: preserveYouthAllocation ? existingChild.assigned_priest_id : familyHead.assigned_priest_id,
         assigned_elder_id: preserveYouthAllocation ? existingChild.assigned_elder_id : familyHead.assigned_elder_id,
         assigned_overseer_id: preserveYouthAllocation ? existingChild.assigned_overseer_id : familyHead.assigned_overseer_id,
-        burial_fund: existingChild?.burial_fund || familyHead.burial_fund || 'None',
+        burial_fund: existingChild ? existingChild.burial_fund ?? null : familyHead.burial_fund ?? null,
         family_type: 'single_member',
         is_family: false,
         family_souls_count: 1,
@@ -6898,11 +7048,11 @@
       const elderScope = getElderResponsibilityScope();
       const html = members.map(m => {
         const cong = cachedCongregations.find(c => String(c.congregation_id) === String(m.congregation_id));
-        const nameStr = `${m.first_name || ''} ${m.surname || ''}`.trim();
+        const nameStr = `${m.first_name || m.initials || ''} ${m.surname || ''}`.trim();
         const linkedChildren = getActiveFamilyChildren(m.member_id);
         const childrenSummary = linkedChildren.length
           ? `<div class="muted-note" style="margin-top:4px;">Children: ${linkedChildren.map(child => {
-            const childName = `${child.first_name || ''} ${child.surname || ''}`.trim();
+            const childName = `${child.first_name || child.initials || ''} ${child.surname || ''}`.trim();
             const deceasedLabel = child.is_deceased ? ' (Deceased)' : '';
             const canEditChild = !child.is_deceased && (!isPriestOnly() || isPriestManagedMember(child));
             const editChild = canEditChild
@@ -7132,12 +7282,12 @@
       document.getElementById('edit-contact').value = m.contact_number || '';
       document.getElementById('edit-address').value = m.address || '';
       document.getElementById('edit-previous-address').value = m.previous_address || '';
-      document.getElementById('edit-burial-fund').value = m.burial_fund || 'None';
-      const hasWill = m.has_will === true || String(m.has_will).toLowerCase() === 'true';
-      document.getElementById(hasWill ? 'edit-will-yes' : 'edit-will-no').checked = true;
+      document.getElementById('edit-burial-fund').value = m.burial_fund ?? '';
+      const hasWill = m.has_will == null ? null : m.has_will === true || String(m.has_will).toLowerCase() === 'true';
+      document.getElementById(hasWill === null ? 'edit-will-unknown' : hasWill ? 'edit-will-yes' : 'edit-will-no').checked = true;
       
       // Populate auxiliary power fields for edit
-      const isAuxiliaryPower = m.is_auxiliary_power === true || String(m.is_auxiliary_power).toLowerCase() === 'true';
+      const isAuxiliaryPower = m.is_auxiliary_power == null ? null : m.is_auxiliary_power === true || String(m.is_auxiliary_power).toLowerCase() === 'true';
       const auxQuestion = document.getElementById('edit-auxiliary-power-question');
       if (['Brother', 'Sister'].includes(m.role_group)) {
         // Show the question
@@ -7145,7 +7295,8 @@
         const auxRadios = document.getElementsByName('edit-is-auxiliary-power');
         if (auxRadios && auxRadios.length >= 2) {
           auxRadios[0].checked = isAuxiliaryPower;    // Yes
-          auxRadios[1].checked = !isAuxiliaryPower;   // No
+          auxRadios[1].checked = isAuxiliaryPower === false;
+          if (auxRadios[2]) auxRadios[2].checked = isAuxiliaryPower === null;
         }
         const auxRole = document.getElementById('edit-auxiliary-power-role');
         if (auxRole) auxRole.value = m.auxiliary_power_role || '';
@@ -7218,6 +7369,7 @@
           getFamilyAdultCount(currentMember?.family_type || familyType, currentMember) -
           existingChildren.filter(child => !child.is_deceased).length
       );
+      const sisterState = currentMember ? getUpdatedSisterState(familyType, currentMember) : null;
       const sisterIdNumber = document.getElementById('edit-sister-id-number').value.trim();
       const assignedOverseerId = document.getElementById('edit-assigned-overseer').value || null;
       if (['50_50_sister_family', '50_50_brother_family'].includes(familyType) &&
@@ -7284,7 +7436,7 @@
             family_type: familyType,
             is_family: isFamily,
             family_souls_count: isFamily
-              ? getFamilyAdultCount(familyType, currentMember) + retainedLegacySouls +
+              ? getFamilyAdultCount(familyType, { ...currentMember, ...sisterState }) + retainedLegacySouls +
                 familyChildren.filter(child => !child.isDeceased).length
               : 1,
             sister_name: isFamilyUnit ? document.getElementById('edit-sister-name').value.trim() || null : null,
@@ -7292,11 +7444,14 @@
             sister_email: isFamilyUnit ? document.getElementById('edit-sister-email').value.trim() || null : null,
             sister_id_number: isFamilyUnit ? sisterIdNumber : null,
             sister_dob: isFamilyUnit ? extractDOBFromID(sisterIdNumber) : null,
-            sister_is_active: isFamilyUnit ? currentMember.sister_is_active !== false : false,
-            sister_is_deceased: isFamilyUnit ? Boolean(currentMember.sister_is_deceased) : false,
-            burial_fund: document.getElementById('edit-burial-fund').value || currentMember.burial_fund || 'None',
-            has_will: document.querySelector('input[name="edit-has-will"]:checked')?.value === 'true',
-            is_auxiliary_power: ['Brother', 'Sister'].includes(roleGroup) ? document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'true' : false,
+            ...sisterState,
+            burial_fund: document.getElementById('edit-burial-fund').value || null,
+            has_will: document.querySelector('input[name="edit-has-will"]:checked')?.value === 'true'
+              ? true : document.querySelector('input[name="edit-has-will"]:checked')?.value === 'false' ? false : null,
+            is_auxiliary_power: ['Brother', 'Sister'].includes(roleGroup)
+              ? document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'true'
+                ? true : document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'false' ? false : null
+              : false,
             auxiliary_power_role: ['Brother', 'Sister'].includes(roleGroup) && document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'true' ? document.getElementById('edit-auxiliary-power-role').value || null : null,
             is_chairman: ['Priest', 'Priest Sister'].includes(roleGroup) ? document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' : false,
             chairman_type: ['Priest', 'Priest Sister'].includes(roleGroup) && document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' ? document.getElementById('edit-priest-chairman-type').value || null : null
@@ -7309,7 +7464,7 @@
           });
           const removedChildren = existingChildren
             .filter(child => removedChildIds.some(removedId => String(removedId) === String(child.member_id)))
-            .map(child => ({ ...child, burial_fund: child.burial_fund || 'None', is_active: false }));
+            .map(child => ({ ...child, burial_fund: child.burial_fund ?? null, is_active: false }));
           const { error } = await supabaseClient.from('members')
             .upsert([parentPayload, ...childPayloads, ...removedChildren], { onConflict: 'member_id', defaultToNull: false });
           if (error) throw error;
@@ -7389,7 +7544,7 @@
                 ...child,
                 is_active: false,
                 is_deceased: reason === 'Deceased',
-                burial_fund: child.burial_fund || 'None',
+                burial_fund: child.burial_fund ?? null,
                 archive_reason: reason,
                 archive_comments: comments,
                 archived_at: archivedAt
@@ -7460,7 +7615,7 @@
                   sister_dob: null,
                   sister_is_active: false,
                   sister_is_deceased: false,
-                  burial_fund: member.burial_fund || 'None',
+                  burial_fund: member.burial_fund ?? null,
                   has_will: false,
                   is_active: true,
                   is_deceased: false,
@@ -7471,7 +7626,7 @@
                 linkedFamilyRows.forEach(child => updates.push({
                   ...child,
                   family_main_id: successorId,
-                  burial_fund: child.burial_fund || 'None'
+                  burial_fund: child.burial_fund ?? null
                 }));
               } else if (isFamilyHead && reason !== 'Deceased' && linkedChildren.length) {
                 throw new Error('This family has no active Sister to take over. Select Entire family or record the parent as Deceased so the family remains visible.');
@@ -8134,8 +8289,8 @@
         date_of_birth: String(member.date_of_birth || '').slice(0, 10),
         baptism_or_taken_up_date: String(member.baptism_or_taken_up_date || '').slice(0, 10),
         sealing_date: String(member.sealing_date || '').slice(0, 10),
-        has_will: member.has_will === true,
-        burial_fund: member.burial_fund || 'None',
+        has_will: member.has_will == null ? '' : member.has_will === true,
+        burial_fund: member.burial_fund ?? '',
         contact_number: member.contact_number ?? '',
         address: member.address || '',
         congregation_id: member.congregation_id,
@@ -8332,7 +8487,7 @@
       return identityNumber;
     }
 
-    function validateCsvAllocation(row, roleGroup, congregationId, priestAssignmentRole = '') {
+    function validateCsvAllocation(row, roleGroup, congregationId, priestAssignmentRole = '', allowUnallocated = false) {
       if (!getTenantCongregationIds().has(String(congregationId))) {
         throw new Error(`congregation must belong to the selected overseership (${getCurrentOverseershipId()}).`);
       }
@@ -8360,6 +8515,7 @@
       const needsPriest = normalizedRole.startsWith('underdeacon') ||
         ['brother', 'sister', 'youth'].includes(normalizedRole);
       if (!needsPriest) return;
+      if (allowUnallocated && !row.assigned_priest_id) return;
       const eligiblePriests = normalizedRole === 'youth'
         ? getYouthResponsibleOfficers(congregationId)
         : cachedPriests.filter(officer => officerServesCongregation(officer, congregationId));
@@ -8467,15 +8623,21 @@
       return normalized;
     }
 
-    function buildCsvMemberPlan(row, rowNumber, knownIdentityNumbers, requireChildIds = true) {
+    function buildCsvMemberPlan(row, rowNumber, knownIdentityNumbers, requireChildIds = true, options = {}) {
       const roleGroup = String(row.role_group || '').trim();
       if (!ROLES.includes(roleGroup)) {
         throw new Error(`role_group must be one of: ${ROLES.join(', ')}.`);
       }
       const firstName = String(row.first_name || '').trim();
+      const initials = String(row.initials || '').trim();
       const surname = String(row.surname || '').trim();
-      if (!firstName) throw new Error('first_name is required.');
+      if (!firstName && !(options.allowMissingFirstName && initials)) {
+        throw new Error(options.allowMissingFirstName ? 'Enter a first name or initials.' : 'first_name is required.');
+      }
       if (!surname) throw new Error('surname is required.');
+      if (options.incompleteIndividual && !['Brother', 'Sister', 'Underdeacon', 'Underdeacon Sister', 'Youth', 'Child'].includes(roleGroup)) {
+        throw new Error('Incomplete individual import supports Brother, Sister, Underdeacon, Youth and Child records only.');
+      }
       const congregationId = resolveCsvCongregation(
         getCsvReferenceValue(row, 'congregation', 'congregation_id')
       );
@@ -8505,7 +8667,10 @@
         'family_head_id_number'
       );
       const isFamilyChild = Boolean(familyHeadIdNumber);
-      if (roleGroup === 'Child' && !isFamilyChild) {
+      if (options.incompleteIndividual && (familyType !== 'single_member' || childEntries.length || isFamilyChild)) {
+        throw new Error('Incomplete individual import cannot include family or child relationships. Import each individual separately.');
+      }
+      if (roleGroup === 'Child' && !isFamilyChild && !options.allowStandaloneChild) {
         throw new Error('family_head_id_number is required for a Child. Import the family head first.');
       }
       if (isFamilyChild && roleGroup !== 'Child') {
@@ -8608,7 +8773,7 @@
           ? assignedOverseerId
           : familyHead?.assigned_overseer_id || null
       };
-      validateCsvAllocation(allocation, roleGroup, congregationId, officerAssignmentRole || '');
+      validateCsvAllocation(allocation, roleGroup, congregationId, officerAssignmentRole || '', options.allowUnallocated);
 
       const memberId = crypto.randomUUID();
       const identityNumbers = [
@@ -8626,9 +8791,10 @@
         rowIdentityNumbers.add(identityNumber);
       }
 
-      const hasWill = csvOptionalBoolean(row.has_will, 'has_will');
-      const burialFund = String(row.burial_fund || 'None').trim() || 'None';
-      if (!['None', 'OAC Burial Fund', 'Other'].includes(burialFund)) {
+      const hasWill = options.incompleteIndividual && !String(row.has_will || '').trim()
+        ? null : csvOptionalBoolean(row.has_will, 'has_will');
+      const burialFund = String(row.burial_fund || '').trim() || (options.incompleteIndividual ? null : 'None');
+      if (burialFund !== null && !['None', 'OAC Burial Fund', 'Other'].includes(burialFund)) {
         throw new Error('burial_fund must be None, OAC Burial Fund, or Other.');
       }
       const parsedId = idNumber;
@@ -8639,7 +8805,7 @@
         priest_type: roleGroup.includes('Priest') ? officerAssignmentRole : null,
         elder_type: roleGroup.includes('Elder') ? officerAssignmentRole : null,
         first_name: firstName,
-        initials: String(row.initials || '').trim(),
+        initials,
         surname,
         id_number: idNumber,
         email: email || null,
@@ -8669,6 +8835,8 @@
         sister_is_deceased: false,
         has_will: hasWill,
         burial_fund: burialFund,
+        ...(options.incompleteIndividual && ['Brother', 'Sister'].includes(roleGroup)
+          ? { is_auxiliary_power: null, auxiliary_power_role: null } : {}),
         is_active: true
       };
 
@@ -8747,12 +8915,23 @@
       ].map(normalizeCsvIdentityNumber).filter(Boolean).forEach(identityNumber =>
         knownForThisRow.delete(identityNumber)
       );
-      const plan = buildCsvMemberPlan(updateRow, rowNumber, knownForThisRow, false);
+      const plan = buildCsvMemberPlan(updateRow, rowNumber, knownForThisRow, false, {
+        allowMissingFirstName: !existingMember.first_name,
+        allowUnallocated: !existingMember.assigned_priest_id,
+        allowStandaloneChild: existingMember.role_group === 'Child'
+      });
+      if (!updateRow.has_will && (existingMember.has_will == null || String(row.has_will || '').trim().toUpperCase() === '[CLEAR]')) {
+        plan.payload.has_will = null;
+      }
+      if (!updateRow.burial_fund && (existingMember.burial_fund == null || String(row.burial_fund || '').trim().toUpperCase() === '[CLEAR]')) {
+        plan.payload.burial_fund = null;
+      }
       if (plan.childPayloads.length !== existingChildren.length) {
         throw new Error('This update cannot add or remove family children. Use the member editor for family membership changes.');
       }
 
       const familyType = plan.payload.family_type;
+      const sisterState = getUpdatedSisterState(familyType, existingMember);
       const existingSouls = Number(existingMember.family_souls_count);
       const retainedLegacySouls = Math.max(
         0,
@@ -8767,15 +8946,10 @@
         member_id_check: memberId,
         is_active: existingMember.is_active,
         is_deceased: existingMember.is_deceased,
-        sister_is_active: familyType === 'family_unit'
-          ? existingMember.sister_is_active !== false
-          : false,
-        sister_is_deceased: familyType === 'family_unit'
-          ? Boolean(existingMember.sister_is_deceased)
-          : false,
+        ...sisterState,
         family_souls_count: familyType === 'single_member'
           ? 1
-          : getFamilyAdultCount(familyType, existingMember) +
+          : getFamilyAdultCount(familyType, { ...existingMember, ...sisterState }) +
             retainedLegacySouls + existingChildren.length
       };
       const childPayloads = plan.childPayloads.map((childPayload, index) => {
@@ -9091,6 +9265,7 @@
       }
 
       reportReady = true;
+      const incompleteIndividual = document.getElementById('csv-allow-incomplete').checked;
       importButton.disabled = true;
       importButton.textContent = 'Validating import file...';
       try {
@@ -9136,7 +9311,12 @@
         const plans = [];
         parsed.data.forEach((row, index) => {
           try {
-            plans.push(buildCsvMemberPlan(row, index + 2, knownIdentityNumbers));
+            plans.push(buildCsvMemberPlan(row, index + 2, knownIdentityNumbers, true, {
+              incompleteIndividual,
+              allowMissingFirstName: incompleteIndividual,
+              allowUnallocated: incompleteIndividual,
+              allowStandaloneChild: incompleteIndividual
+            }));
           } catch (error) {
             const duplicate = isCsvDuplicateError(error);
             if (duplicate) duplicateCount++;
@@ -9401,22 +9581,38 @@
       }
     }
 
-    async function loadDashboardData() {
+    let memberDataRefreshPromise = null;
+    let memberDataRefreshRequested = false;
+
+    function loadDashboardData() {
+      memberDataRefreshRequested = true;
+      if (!memberDataRefreshPromise) {
+        memberDataRefreshPromise = (async () => {
+          while (memberDataRefreshRequested) {
+            memberDataRefreshRequested = false;
+            await refreshDashboardMembers();
+          }
+        })().finally(() => { memberDataRefreshPromise = null; });
+      }
+      return memberDataRefreshPromise;
+    }
+
+    async function refreshDashboardMembers() {
+      const userId = currentUser?.id;
+      if (!userId) return;
+      const overseershipId = getCurrentOverseershipId();
+      const sameSession = () => currentUser?.id === userId &&
+        String(currentUserProfile?.overseership_id || '') === overseershipId;
       try {
         const tenantCongregationIds = getTenantCongregationIds();
         const congregationIds = [...tenantCongregationIds];
-        const { data, error } = congregationIds.length
-          ? await supabaseClient
-            .from('members')
-            .select('*')
-            .in('congregation_id', congregationIds)
-          : { data: [], error: null };
-        if (error) throw error;
-        const nextMembers = data || [];
+        const nextMembers = await fetchTenantMembers(congregationIds);
+        if (!sameSession()) return;
         if (nextMembers.some(member => !tenantCongregationIds.has(String(member.congregation_id)))) {
           throw new Error('The database returned members outside your assigned overseership. Access was blocked.');
         }
         cachedMembers = nextMembers;
+        updateCachedOfficers(cachedMembers);
         const active = cachedMembers.filter(m => m.is_active);
         populateMemberSearchOfficerFilters(active);
         const elderScope = getElderResponsibilityScope();
@@ -9436,8 +9632,11 @@
         errorMessage.style.display = 'none';
         errorMessage.textContent = '';
         executeSearch();
+        if (!memberDataRefreshRequested) await refreshActiveMemberViews();
       } catch (err) {
+        if (!sameSession()) return;
         cachedMembers = [];
+        updateCachedOfficers([]);
         populateMemberSearchOfficerFilters([]);
         document.getElementById('stat-members').textContent = '0';
         document.getElementById('stat-congregations').textContent = '0';
@@ -9446,14 +9645,57 @@
         errorMessage.textContent = err.message || 'Could not load tenant data.';
         console.error('Error loading dashboard data:', err);
         executeSearch();
+        notifyMemberRefreshError(err);
+      }
+    }
+
+    function notifyMemberRefreshError(error) {
+      const activeView = document.querySelector('.view-section.active')?.id;
+      const statusId = {
+        'view-activity-attendance': 'attendance-status',
+        'view-testimony': 'testimony-status',
+        'view-prophetic': 'prophetic-status',
+        'view-shepherd': 'shepherd-status'
+      }[activeView];
+      if (statusId) setModuleStatus(statusId, `Could not refresh members: ${error.message || 'Unexpected error.'}`, 'error');
+    }
+
+    async function refreshActiveMemberViews() {
+      const activeView = document.querySelector('.view-section.active')?.id;
+      if (activeView === 'view-activity-attendance') {
+        const officer = document.getElementById('attendance-officer-select');
+        populateAttendanceOfficerOptions(officer.value);
+        await loadAttendanceMembers(true);
+      } else if (activeView === 'view-testimony') {
+        await onTestimonyAttendanceCongregationChange(true);
+      } else if (activeView === 'view-prophetic') {
+        refreshPropheticMemberChoices();
+      } else if (activeView === 'view-shepherd') {
+        await refreshShepherdAllocations();
       }
     }
 
     function subscribeToMemberChanges() {
       if (!supabaseClient || membersChannel) return;
       membersChannel = supabaseClient.channel('db-changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => loadDashboardData())
-        .subscribe();
+        .on('postgres_changes', {
+          event: '*', schema: 'public', table: 'member_directory_revisions',
+          filter: `overseership_id=eq.${getCurrentOverseershipId()}`
+        }, () => {
+          clearTimeout(membersRefreshTimer);
+          membersRefreshTimer = setTimeout(() => {
+            membersRefreshTimer = null;
+            void loadDashboardData();
+          }, 150);
+        })
+        .subscribe((status, error) => {
+          if (status === 'SUBSCRIBED') void loadDashboardData();
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            const failure = error || new Error('Live member updates are unavailable. Reopen the module to refresh.');
+            console.error('Member update subscription failed:', failure);
+            notifyMemberRefreshError(failure);
+          }
+        });
     }
 
     function setModuleStatus(statusId, message, kind) {
@@ -9594,8 +9836,12 @@
       });
     }
 
+    const attendanceMemberListRequests = new Map();
+
     async function loadAttendanceMemberList(config) {
       const list = document.getElementById(config.listId);
+      const requestId = (attendanceMemberListRequests.get(config.listId) || 0) + 1;
+      attendanceMemberListRequests.set(config.listId, requestId);
       const congregationId = document.getElementById(config.congregationId).value;
       const date = document.getElementById(config.dateId).value;
       if (!congregationId) {
@@ -9619,17 +9865,38 @@
           .select('member_id,family_members_count,attendees')
           .eq('activity_date', date)
           .eq('activity_type', activity);
+        if (attendanceMemberListRequests.get(config.listId) !== requestId) return;
         if (error) {
-          list.innerHTML = '<p class="muted-note">Could not load attendance. See the message below.</p>';
-          setModuleStatus(config.statusId, `Could not load attendance: ${error.message}. Apply supabase-family-attendance.sql if the attendees column is missing.`, 'error');
+          if (!config.preserveSelection) list.innerHTML = '<p class="muted-note">Could not load attendance. See the message below.</p>';
+          const missingAttendees = ['42703', 'PGRST204'].includes(error.code) &&
+            /\battendees\b/i.test(error.message || '');
+          const guidance = missingAttendees ? ' Apply supabase-family-attendance.sql if the attendees column is missing.' : '';
+          setModuleStatus(config.statusId, `Could not load attendance: ${error.message || 'Unexpected error.'}.${guidance}`, 'error');
           console.error('Could not load attendance records:', error);
           return;
         }
         attendanceRecords = data || [];
         recorded = new Map(attendanceRecords.map(row => [String(row.member_id), row]));
       }
+      const previousSelection = new Map();
+      if (config.preserveSelection) {
+        list.querySelectorAll('tr').forEach(row => {
+          const master = row.querySelector('.attendance-member');
+          if (!master || master.disabled) return;
+          const people = Array.from(row.querySelectorAll('.attendance-person:checked:not(:disabled)'),
+            person => JSON.parse(decodeURIComponent(person.value)).key);
+          previousSelection.set(master.value, {
+            checked: master.checked,
+            people,
+            open: Boolean(row.querySelector('details')?.open)
+          });
+        });
+      }
       if (!eligible.length) {
         list.innerHTML = '<p class="muted-note">No active members found for the selected congregation and officer.</p>';
+        if ([...previousSelection.values()].some(selection => selection.checked || selection.people.length)) {
+          setModuleStatus(config.statusId, 'Previously selected members are no longer available. Review the list.', 'error');
+        }
         return;
       }
       const isFamilyMember = member =>
@@ -9675,27 +9942,61 @@
         <thead><tr><th class="attendance-select-cell">Present</th><th>Member / Family</th><th>Family members attending</th></tr></thead>
         <tbody>${memberRows}</tbody>
       </table>`;
+      if (config.preserveSelection) {
+        let selectedBefore = 0;
+        let selectedAfter = 0;
+        previousSelection.forEach(selection => {
+          selectedBefore += selection.people.length || Number(selection.checked);
+        });
+        list.querySelectorAll('tr').forEach(row => {
+          const master = row.querySelector('.attendance-member');
+          const previous = master && previousSelection.get(master.value);
+          if (!previous) return;
+          const details = row.querySelector('details');
+          if (details) details.open = previous.open;
+          if (master.disabled) return;
+          const people = Array.from(row.querySelectorAll('.attendance-person'));
+          if (people.length) {
+            people.forEach(person => {
+              const key = JSON.parse(decodeURIComponent(person.value)).key;
+              if (!person.disabled && previous.people.includes(key)) {
+                person.checked = true;
+                selectedAfter++;
+              }
+            });
+            updateAttendanceFamilySelection(master, false);
+          } else if (previous.checked) {
+            master.checked = true;
+            selectedAfter++;
+          }
+        });
+        if (selectedAfter < selectedBefore) {
+          setModuleStatus(config.statusId, 'Some previously selected people are no longer available. Review the list.', 'error');
+        }
+      }
     }
 
-    function loadAttendanceMembers() {
+    function loadAttendanceMembers(preserveSelection = false) {
       return loadAttendanceMemberList({
         congregationId: 'attendance-congregation-select',
         officerId: 'attendance-officer-select',
         activityId: 'attendance-activity-type',
         dateId: 'attendance-date',
         listId: 'attendance-member-list',
-        statusId: 'attendance-status'
+        statusId: 'attendance-status',
+        preserveSelection
       });
     }
 
     let attendanceHistoryRequestId = 0;
 
-    async function fetchAttendanceHistoryPages(table, columns, orderColumn, congregationIds) {
+    async function fetchAttendanceHistoryPages(table, columns, orderColumn, congregationIds, dateRange) {
       const rows = [];
       let expectedCount = null;
       for (let offset = 0; ;) {
         let query = supabaseClient.from(table).select(columns, { count: 'exact' });
         if (congregationIds) query = query.in('congregation_id', congregationIds);
+        if (dateRange) query = query.gte('activity_date', dateRange.start).lte('activity_date', dateRange.end);
         const { data, error, count } = await query.order(orderColumn).range(offset, offset + 999);
         if (error) throw error;
         if (!Array.isArray(data) || !Number.isInteger(count) ||
@@ -10040,7 +10341,7 @@
       }
     }
 
-    function onTestimonyAttendanceCongregationChange() {
+    function onTestimonyAttendanceCongregationChange(preserveSelection = false) {
       const congregationId = document.getElementById('testimony-attendance-congregation-select').value;
       const officerSelect = document.getElementById('testimony-attendance-officer-select');
       const current = officerSelect.value;
@@ -10056,17 +10357,18 @@
           return `<option value="${escapeHospitalHtml(person.member_id)}">${escapeHospitalHtml(`${officerLabel(person)}${isCurrentUser ? ' (Logged in)' : ''}`)}</option>`;
         }).join('');
       officerSelect.value = selectedOfficer ? String(selectedOfficer.member_id) : '';
-      loadTestimonyMembers();
+      return loadTestimonyMembers(preserveSelection);
     }
 
-    function loadTestimonyMembers() {
+    function loadTestimonyMembers(preserveSelection = false) {
       return loadAttendanceMemberList({
         congregationId: 'testimony-attendance-congregation-select',
         officerId: 'testimony-attendance-officer-select',
         activityId: 'testimony-activity-type',
         dateId: 'testimony-activity-date',
         listId: 'testimony-member-checklist',
-        statusId: 'testimony-status'
+        statusId: 'testimony-status',
+        preserveSelection
       });
     }
 
@@ -10319,6 +10621,8 @@
     let shepherdOfficerAssignments = [];
     let shepherdRequestId = 0;
     let shepherdSaving = false;
+    let shepherdRefreshPending = false;
+    let shepherdSetupsInProgress = 0;
     let elderShepherdPriests = [];
     let elderShepherdAssignments = [];
     let elderShepherdRequestId = 0;
@@ -10661,6 +10965,19 @@
 
     async function setupShepherdModule() {
       if (shepherdSaving) return;
+      shepherdSetupsInProgress++;
+      try {
+        return await loadShepherdModuleData();
+      } finally {
+        shepherdSetupsInProgress--;
+        if (!shepherdSetupsInProgress && !shepherdSaving && shepherdRefreshPending) {
+          shepherdRefreshPending = false;
+          void refreshShepherdAllocations();
+        }
+      }
+    }
+
+    async function loadShepherdModuleData() {
       const requestId = ++shepherdRequestId;
       const selector = document.getElementById('shepherd-target');
       const body = document.getElementById('shepherd-history');
@@ -10726,6 +11043,52 @@
       if (errors.length) setModuleStatus('shepherd-status', errors.join(' '), 'error');
     }
 
+    async function refreshShepherdAllocations() {
+      if (shepherdSaving || shepherdSetupsInProgress) {
+        shepherdRefreshPending = true;
+        return;
+      }
+      const supervisor = isShepherdSupervisor();
+      const priestId = (isSystemAdmin || supervisor) ? document.getElementById('shepherd-priest').value : '';
+      if ((isSystemAdmin || supervisor) && !priestId) return;
+      const requestId = ++shepherdRequestId;
+      const args = (isSystemAdmin || supervisor) ? { target_priest_id: priestId } : {};
+      try {
+        const targets = await loadShepherdPages(
+          supervisor ? 'shepherd_supervisor_targets' : isSystemAdmin ? 'shepherd_admin_targets' : 'shepherd_visit_targets',
+          args
+        );
+        if (requestId !== shepherdRequestId ||
+            !document.getElementById('view-shepherd').classList.contains('active') ||
+            ((isSystemAdmin || supervisor) && document.getElementById('shepherd-priest').value !== priestId)) return;
+        if (shepherdSaving) {
+          shepherdRefreshPending = true;
+          return;
+        }
+        const selector = document.getElementById('shepherd-target');
+        const selected = selector.value === '' ? null : shepherdTargets[Number(selector.value)];
+        shepherdTargets = targets;
+        renderShepherdAllocations();
+        if (selected) {
+          const index = targets.findIndex(target =>
+            target.member_id === selected.member_id && target.target_kind === selected.target_kind
+          );
+          if (index >= 0) {
+            selectShepherdTarget(String(index));
+            const radio = document.querySelector(`#shepherd-member-list input[name="shepherd-visit-target"][value="${index}"]`);
+            if (radio && selector.value !== '') radio.checked = true;
+          }
+          if (selector.value === '') {
+            setModuleStatus('shepherd-status', 'The selected family or member is no longer available. Review the list.', 'error');
+          }
+        }
+      } catch (error) {
+        if (requestId !== shepherdRequestId) return;
+        console.error('Could not refresh Shepherd allocations:', error);
+        setModuleStatus('shepherd-status', `Could not refresh allocations: ${error.message || 'Unexpected error.'}`, 'error');
+      }
+    }
+
     async function saveShepherdVisit(event) {
       event.preventDefault();
       if (shepherdSaving) return;
@@ -10771,6 +11134,10 @@
         congregation.disabled = isSystemAdmin ? !cachedCongregations.length : !shepherdTargets.length;
         document.querySelectorAll('#shepherd-member-list input[name="shepherd-visit-target"]').forEach(input => { input.disabled = false; });
         document.getElementById('shepherd-save').disabled = !selector.value;
+        if (shepherdRefreshPending) {
+          shepherdRefreshPending = false;
+          void refreshShepherdAllocations();
+        }
       }
     }
 
@@ -10819,6 +11186,21 @@
       ) || null : null;
     }
 
+    function getAllowedPropheticPriests(congregationId) {
+      const eligiblePriests = cachedPriests.filter(priest =>
+        officerServesCongregation(priest, congregationId)
+      );
+      const loggedInPriest = getLoggedInPropheticPriest();
+      const userRole = String(currentUserProfile?.role || '').toLowerCase();
+      const unmatched = !currentPropheticAdmin && userRole.includes('priest') && !loggedInPriest;
+      return {
+        priests: !currentPropheticAdmin && (loggedInPriest || unmatched)
+          ? eligiblePriests.filter(priest => String(priest.member_id) === String(loggedInPriest?.member_id || ''))
+          : eligiblePriests,
+        unmatched
+      };
+    }
+
     function onPropheticCongregationChange(preferredPriestId = '') {
       const congregationId = document.getElementById('prophetic-congregation-select').value;
       const priestSelect = document.getElementById('prophetic-priest-select');
@@ -10849,16 +11231,8 @@
           'Select a congregation in your overseership.';
         return;
       }
-      const eligiblePriests = cachedPriests.filter(priest =>
-        officerServesCongregation(priest, congregationId)
-      );
-      const loggedInPriest = getLoggedInPropheticPriest();
-      const userRole = String(currentUserProfile?.role || '').toLowerCase();
-      const priestProfileWithoutMemberMatch = !currentPropheticAdmin &&
-        userRole.includes('priest') && !loggedInPriest;
-      const allowedPriests = !currentPropheticAdmin && (loggedInPriest || priestProfileWithoutMemberMatch)
-        ? eligiblePriests.filter(priest => String(priest.member_id) === String(loggedInPriest?.member_id || ''))
-        : eligiblePriests;
+      const { priests: allowedPriests, unmatched: priestProfileWithoutMemberMatch } =
+        getAllowedPropheticPriests(congregationId);
       priestSelect.innerHTML = '<option value="">-- Select Priest --</option>' + allowedPriests.map(priest =>
         `<option value="${escapeHospitalHtml(priest.member_id)}">${escapeHospitalHtml(officerLabel(priest))}</option>`
       ).join('');
@@ -10998,10 +11372,30 @@
       }
     }
 
-    function loadPropheticCases() {
+    function refreshPropheticMemberChoices() {
+      onPropheticSourceTypeChange(true);
+      const congregationId = document.getElementById('prophetic-congregation-select').value;
+      const priestSelect = document.getElementById('prophetic-priest-select');
+      if (!congregationId || !isCurrentTenantCongregation(congregationId)) return;
+      const previousPriest = priestSelect.value;
+      const { priests } = getAllowedPropheticPriests(congregationId);
+      priestSelect.innerHTML = '<option value="">-- Select Priest --</option>' + priests.map(priest =>
+        `<option value="${escapeHospitalHtml(priest.member_id)}">${escapeHospitalHtml(officerLabel(priest))}</option>`
+      ).join('');
+      priestSelect.disabled = !priests.length;
+      priestSelect.value = priests.some(priest => String(priest.member_id) === previousPriest) ? previousPriest : '';
+      currentPropheticPriest = priests.find(priest => String(priest.member_id) === priestSelect.value) || null;
+      if (previousPriest && !currentPropheticPriest) {
+        setModuleStatus('prophetic-status', 'The selected Priest is no longer available. Select another Priest.', 'error');
+      }
+      loadPropheticCases(true);
+    }
+
+    function loadPropheticCases(preserveSelection = false) {
       const congregationId = document.getElementById('prophetic-congregation-select').value;
       const priestId = document.getElementById('prophetic-priest-select').value;
       const selector = document.getElementById('prophetic-member-select');
+      const previousMember = preserveSelection ? selector.value : '';
       if (!congregationId || !priestId || !currentPropheticPriest ||
           !isCurrentTenantCongregation(congregationId) ||
           !officerServesCongregation(currentPropheticPriest, congregationId)) {
@@ -11010,6 +11404,7 @@
         selector.disabled = true;
         document.getElementById('prophetic-eligibility-message').textContent =
           'Choose a valid congregation and priest to load allocated families.';
+        if (previousMember) selectPropheticMember('');
         return;
       }
       const eligible = cachedMembers.filter(member => member.is_active && !member.is_deceased &&
@@ -11024,6 +11419,11 @@
         return `<option value="${escapeHospitalHtml(member.member_id)}">${escapeHospitalHtml(familyName)} (${souls} soul${souls === 1 ? '' : 's'})</option>`;
       }).join('');
       selector.disabled = !eligible.length;
+      if (previousMember) {
+        const stillAvailable = eligible.some(member => String(member.member_id) === previousMember);
+        selectPropheticMember(stillAvailable ? previousMember : '');
+        if (!stillAvailable) setModuleStatus('prophetic-status', 'The selected family is no longer available. Select another family.', 'error');
+      }
       const message = document.getElementById('prophetic-eligibility-message');
       message.textContent = eligible.length
         ? `${eligible.length} active family/member record(s) allocated to this priest. Select one above to record or review visits.`
@@ -11139,12 +11539,13 @@
         ['Brother', 'Sister', 'Priest', 'Elder'].includes(sourceType));
     }
 
-    function onPropheticSourceTypeChange() {
+    function onPropheticSourceTypeChange(preserveSelection = false) {
       const type = document.getElementById('prophetic-source-type').value;
       const congregationId = document.getElementById('prophetic-record-congregation').value;
       const visitorFields = document.getElementById('prophetic-visitor-source-fields');
       const personGroup = document.getElementById('prophetic-source-person-group');
       const personSelect = document.getElementById('prophetic-source-person');
+      const previousPerson = preserveSelection ? personSelect.value : '';
       visitorFields.style.display = type === 'Visitor' ? 'block' : 'none';
       personGroup.style.display = type && type !== 'Visitor' ? 'flex' : 'none';
       if (!type || type === 'Visitor') return;
@@ -11165,6 +11566,12 @@
             ? `${labels[index]} [${member.member_id}]` : labels[index]
         )}</option>`
       ).join('');
+      if (previousPerson) {
+        personSelect.value = members.some(member => String(member.member_id) === previousPerson) ? previousPerson : '';
+        if (!personSelect.value) {
+          setModuleStatus('prophetic-dream-status', 'The selected source person is no longer available. Select another person.', 'error');
+        }
+      }
     }
 
     async function savePropheticDreamVision(e) {
@@ -11301,8 +11708,9 @@
       const allocation = document.getElementById('tithe-allocation-type').value;
       const officerId = document.getElementById('tithe-priest-select').value;
       if (!isCurrentTenantCongregation(congregationId) || !date || !Number.isFinite(amount) || amount <= 0 ||
+        !['allocated', 'officer', 'unallocated'].includes(allocation) ||
         (allocation === 'allocated' && !officerId)) {
-        setModuleStatus('tithes-status', 'Enter a congregation, date, positive amount, and officer where the allocation requires one.', 'error');
+        setModuleStatus('tithes-status', 'Enter a congregation, date, positive amount, valid allocation type, and officer where the allocation requires one.', 'error');
         return;
       }
       const officer = cachedPriestsAndUnderdeacons.find(person =>
@@ -11800,6 +12208,27 @@
       }).join('') : '<tr><td colspan="4">No Priests are allocated to you.</td></tr>';
     }
 
+    async function fetchReportTithes(congregationIds, start, end) {
+      const rows = [];
+      let expectedCount = null;
+      for (let offset = 0; ;) {
+        const { data, error, count } = await supabaseClient.from('tithes').select('*', { count: 'exact' })
+          .in('congregation_id', congregationIds).not('allocation_type', 'is', null)
+          .gte('tithe_date', start).lte('tithe_date', end)
+          .order('tithe_id').range(offset, offset + 999);
+        if (error) throw error;
+        if (!Array.isArray(data) || !Number.isInteger(count) ||
+            (expectedCount !== null && count !== expectedCount)) {
+          throw new Error('Tithes changed or could not be loaded completely. Refresh and try again.');
+        }
+        expectedCount = count;
+        rows.push(...data);
+        if (rows.length === count) return rows;
+        if (!data.length || rows.length > count) throw new Error('Tithes could not be loaded completely. Refresh and try again.');
+        offset += data.length;
+      }
+    }
+
     async function loadReportData() {
       const requestId = ++reportLoadRequestId;
       const start = document.getElementById('report-start-date').value;
@@ -11883,14 +12312,7 @@
       const membershipCounts = getMembershipChartCounts(active, cachedMembers);
       document.getElementById('report-total-souls').textContent = membershipCounts.souls;
       document.getElementById('report-total-families').textContent = membershipCounts.families;
-      const youthPriestIds = new Set(livingMembers
-        .filter(member => /priest|elder/i.test(String(member.role_group || '')) &&
-          /youth/i.test(String(member.officer_assignment_role || member.priest_type || member.role_group || '')))
-        .map(member => String(member.member_id)));
-      const youthCount = livingMembers.filter(member =>
-        String(member.role_group || '').toLowerCase() === 'youth' ||
-        youthPriestIds.has(String(member.assigned_priest_id || ''))
-      ).length;
+      const youthCount = getReportYouthMemberIds(livingMembers).size;
       document.getElementById('report-total-youth').textContent = youthCount;
       document.getElementById('report-total-children').textContent = livingMembers.filter(member =>
         String(member.role_group || '').toLowerCase() === 'child'
@@ -11906,17 +12328,19 @@
         ));
         const tenantCongregationIdList = reportCongregations.map(congregation => congregation.congregation_id);
         const reportCongregationIds = new Set(tenantCongregationIdList.map(String));
+        const reportMemberIds = new Set(cachedMembers
+          .filter(member => reportCongregationIds.has(String(member.congregation_id || '')))
+          .map(member => String(member.member_id)));
         const titheQuery = tenantCongregationIdList.length
-          ? supabaseClient.from('tithes').select('*')
-            .in('congregation_id', tenantCongregationIdList)
-            .not('allocation_type', 'is', null)
-            .gte('tithe_date', start).lte('tithe_date', end)
+          ? fetchReportTithes(tenantCongregationIdList, start, end)
+            .then(data => ({ data, error: null }), error => ({ data: null, error }))
           : Promise.resolve({ data: [], error: null });
         const testimonyQuery = tenantCongregationIdList.length
           ? supabaseClient.from('testimony_houses').select('*').in('congregation_id', tenantCongregationIdList)
           : Promise.resolve({ data: [], error: null });
         const [attendanceResult, testimonyResult, testimonyVisitsResult, titheResult, propheticResult, dreamVisionResult, sundaySchoolResult, supervisorShepherdResult] = await Promise.all([
-          supabaseClient.from('attendance_records').select('*').gte('activity_date', start).lte('activity_date', end),
+          fetchAttendanceHistoryPages('attendance_records', '*', 'attendance_id', null, { start, end })
+            .then(data => ({ data, error: null }), error => ({ data: null, error })),
           testimonyQuery,
           supabaseClient.from('testimony_house_visits').select('*').gte('visit_date', start).lte('visit_date', end),
           titheQuery,
@@ -11944,7 +12368,7 @@
         const attendanceRecords = attendanceResult.error
           ? []
           : getVisibleOperationalRecords('attendance_records', attendanceResult.data || []).filter(record =>
-            reportCongregationIds.has(String(record.congregation_id || ''))
+            reportMemberIds.has(String(record.member_id || ''))
           );
         if (!attendanceResult.error && !attendanceRecords.length) {
           reportErrors.push('No attendance records were found for this period.');
@@ -12003,15 +12427,24 @@
         const tithes = getVisibleOperationalRecords('tithes', titheResult.data || []).filter(record =>
           tenantCongregationIds.has(String(record.congregation_id || ''))
         );
-        if (titheResult.error) {
+        let titheError = titheResult.error;
+        if (!titheError) {
+          try {
+            const reviewCount = renderTitheCongregationTotals(tithes);
+            if (reviewCount) reportErrors.push(`${reviewCount} tithe record(s) have an unrecognised allocation. Review them in the Tithes module`);
+          } catch (error) {
+            console.error('Could not render tithe totals:', error);
+            titheError = error;
+          }
+        }
+        if (titheError) {
           document.getElementById('report-tithes-by-congregation').innerHTML =
-            `<tr><td colspan="5" class="muted-note" style="padding:8px;">Tithe totals unavailable: ${escapeHospitalHtml(titheResult.error.message)}</td></tr>`;
+            `<tr><td colspan="6" class="muted-note" style="padding:8px;">Tithe totals unavailable: ${escapeHospitalHtml(titheError.message)}</td></tr>`;
           document.getElementById('report-overall-tithes-total').textContent = 'Unavailable';
-          ['report-tithes-officer-total', 'report-tithes-allocated-total', 'report-tithes-unallocated-total', 'report-tithes-overseership-total']
+          ['report-tithes-officer-total', 'report-tithes-allocated-total', 'report-tithes-unallocated-total', 'report-tithes-review-total', 'report-tithes-overseership-total']
             .forEach(id => { document.getElementById(id).textContent = 'Unavailable'; });
-          reportErrors.push(`Tithe graph and totals unavailable: ${titheResult.error.message}`);
+          reportErrors.push(`Tithe graph and totals unavailable: ${titheError.message}`);
         } else {
-          renderTitheCongregationTotals(tithes);
           const titheTotal = tithes.reduce((sum, record) => sum + Number(record.amount || 0), 0);
           document.getElementById('report-overall-tithes-total').textContent = zarFormatterFull.format(titheTotal);
         }
@@ -12022,7 +12455,9 @@
         }
         updateCharts({
           attendance: attendanceRecords,
-          tithes: titheResult.error ? [] : tithes,
+          attendanceUnavailable: Boolean(attendanceResult.error),
+          tithes: titheError ? [] : tithes,
+          tithesUnavailable: Boolean(titheError),
           propheticMetrics,
           propheticSoulsUnavailable: Boolean(propheticResult.error),
           dreamVisionUnavailable: Boolean(dreamVisionResult.error),
@@ -12036,7 +12471,7 @@
           dreamsUnavailable: Boolean(dreamVisionResult.error)
         };
         const chartNotice = window.Chart ? '' : ' The chart library did not load, so charts are unavailable.';
-        if (!titheResult.error && !tithes.length) reportErrors.push('No tithe records were found for this period.');
+        if (!titheError && !tithes.length) reportErrors.push('No tithe records were found for this period.');
         status.textContent = reportErrors.length
           ? `Reports loaded for ${start} to ${end}. ${reportErrors.join('. ')}.${chartNotice}`
           : `Reports loaded for ${start} to ${end}. ${tithes.length} tithe record(s) found.${chartNotice}`;
@@ -12263,14 +12698,17 @@
     function renderTitheCongregationTotals(tithes) {
       const tenantCongregationIds = new Set(cachedCongregations.map(congregation => String(congregation.congregation_id)));
       const totalsByCongregation = new Map();
+      let reviewCount = 0;
       tithes.forEach(record => {
         const congregationId = String(record.congregation_id || '');
         if (!congregationId || !tenantCongregationIds.has(congregationId)) return;
-        const category = getTitheAllocationCategory(record.allocation_type);
+        const category = findTitheAllocationCategory(record.allocation_type) || 'review';
+        if (category === 'review') reviewCount++;
         const congregationTotals = totalsByCongregation.get(congregationId) || {
           officer: 0,
           allocated: 0,
-          unallocated: 0
+          unallocated: 0,
+          review: 0
         };
         congregationTotals[category] += Number(record.amount || 0);
         totalsByCongregation.set(congregationId, congregationTotals);
@@ -12281,26 +12719,30 @@
         const totals = totalsByCongregation.get(String(congregation.congregation_id)) || {
           officer: 0,
           allocated: 0,
-          unallocated: 0
+          unallocated: 0,
+          review: 0
         };
         return {
           congregationName: congregation.congregation_name || congregation.congregation_id,
           ...totals,
-          total: totals.officer + totals.allocated + totals.unallocated
+          total: totals.officer + totals.allocated + totals.unallocated + totals.review
         };
       });
       const totalOfficer = congregationTotals.reduce((sum, item) => sum + (item.officer || 0), 0);
       const totalAllocated = congregationTotals.reduce((sum, item) => sum + (item.allocated || 0), 0);
       const totalUnallocated = congregationTotals.reduce((sum, item) => sum + (item.unallocated || 0), 0);
-      const total = totalOfficer + totalAllocated + totalUnallocated;
+      const totalReview = congregationTotals.reduce((sum, item) => sum + (item.review || 0), 0);
+      const total = totalOfficer + totalAllocated + totalUnallocated + totalReview;
       const body = document.getElementById('report-tithes-by-congregation');
       body.innerHTML = congregationTotals.length
-        ? congregationTotals.map(item => `<tr><td style="padding:8px;">${escapeHospitalHtml(item.congregationName)}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.officer || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.allocated || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.unallocated || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.total))}</td></tr>`).join('')
-        : '<tr><td colspan="5" class="muted-note" style="padding:8px;">No congregations found for this overseership.</td></tr>';
+        ? congregationTotals.map(item => `<tr><td style="padding:8px;">${escapeHospitalHtml(item.congregationName)}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.officer || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.allocated || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.unallocated || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.review || 0))}</td><td style="text-align:right;padding:8px;">${escapeHospitalHtml(zarFormatterFull.format(item.total))}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="muted-note" style="padding:8px;">No congregations found for this overseership.</td></tr>';
       document.getElementById('report-tithes-officer-total').textContent = zarFormatterFull.format(totalOfficer);
       document.getElementById('report-tithes-allocated-total').textContent = zarFormatterFull.format(totalAllocated);
       document.getElementById('report-tithes-unallocated-total').textContent = zarFormatterFull.format(totalUnallocated);
+      document.getElementById('report-tithes-review-total').textContent = zarFormatterFull.format(totalReview);
       document.getElementById('report-tithes-overseership-total').textContent = zarFormatterFull.format(total);
+      return reviewCount;
     }
 
     function escapeSpreadsheetXml(value) {
@@ -12488,7 +12930,7 @@
 
     function formatTitheAllocation(allocationType) {
       const labels = { officer: 'Officer Tithes', allocated: 'Member(s) Tithes', unallocated: 'Unallocated Tithe' };
-      return labels[findTitheAllocationCategory(allocationType)] || allocationType || '';
+      return labels[findTitheAllocationCategory(allocationType)] || `Needs review: ${allocationType || '(empty)'}`;
     }
 
     function getMembershipChartCounts(activeMembers, allMembers = activeMembers) {
@@ -12502,15 +12944,25 @@
       return { souls: getTotalSouls(activeMembers, allMembers), families, individuals };
     }
 
-    function getYouthActivityAttendanceCount(attendance, activeMembers) {
-      return Array.from(getYouthActivityAttendanceByType(attendance, activeMembers).values())
+    function getReportYouthMemberIds(members) {
+      const youthPriestIds = new Set(members
+        .filter(member => member.is_active && !member.is_deceased &&
+          /priest|elder/i.test(String(member.role_group || '')) &&
+          /youth/i.test(String(member.officer_assignment_role || member.priest_type || member.role_group || '')))
+        .map(member => String(member.member_id)));
+      return new Set(members.filter(member =>
+        String(member.role_group || '').trim().toLowerCase() === 'youth' ||
+        youthPriestIds.has(String(member.assigned_priest_id || ''))
+      ).map(member => String(member.member_id)));
+    }
+
+    function getYouthActivityAttendanceCount(attendance, members) {
+      return Array.from(getYouthActivityAttendanceByType(attendance, members).values())
         .reduce((total, count) => total + count, 0);
     }
 
-    function getYouthActivityAttendanceByType(attendance, activeMembers) {
-      const youthMemberIds = new Set(activeMembers
-        .filter(member => String(member.role_group || '').trim().toLowerCase() === 'youth')
-        .map(member => String(member.member_id)));
+    function getYouthActivityAttendanceByType(attendance, members) {
+      const youthMemberIds = getReportYouthMemberIds(members);
       return attendance.reduce((counts, record) => {
         const youthCount = Array.isArray(record.attendees)
           ? record.attendees.filter(person => person.member_id && youthMemberIds.has(String(person.member_id))).length
@@ -12644,10 +13096,10 @@
         spanGaps: true
       });
       const chartSpecs = [
-        ['comprehensiveActivityChart', 'doughnut', { labels: activityLabels.length ? activityLabels : ['No attendance recorded'], datasets: [{ data: activityValues.length ? activityValues : [1], backgroundColor: activityValues.length ? CHART_PALETTE : ['#d2d0ce'] }] }],
-        ['youthActivityAttendanceChart', 'bar', { labels: youthActivityLabels.length ? youthActivityLabels : ['No youth attendance recorded'], datasets: [{ label: 'Youth attendances', data: youthActivityValues.length ? youthActivityValues : [0], backgroundColor: youthActivityValues.length ? CHART_PALETTE : ['#d2d0ce'] }] }],
+        ['comprehensiveActivityChart', 'doughnut', { labels: activityLabels.length ? activityLabels : [reportData.attendanceUnavailable ? 'Attendance unavailable' : 'No attendance recorded'], datasets: [{ data: activityValues.length ? activityValues : [1], backgroundColor: activityValues.length ? CHART_PALETTE : ['#d2d0ce'] }] }],
+        ['youthActivityAttendanceChart', 'bar', { labels: youthActivityLabels.length ? youthActivityLabels : [reportData.attendanceUnavailable ? 'Attendance unavailable' : 'No youth attendance recorded'], datasets: [{ label: 'Youth attendances', data: youthActivityValues.length ? youthActivityValues : [0], backgroundColor: youthActivityValues.length ? CHART_PALETTE : ['#d2d0ce'] }] }],
         ['soulsFamiliesChart', 'bar', { labels: ['Active Souls', 'Family Units', 'Individual Members'], datasets: [{ label: 'Count', data: [membershipCounts.souls, membershipCounts.families, membershipCounts.individuals], backgroundColor: CHART_PALETTE.slice(0, 3) }] }],
-        ['tithesPerMonthChart', 'line', { labels: sortedTitheDates.length ? sortedTitheDates : ['No tithe records'], datasets: titheDatasets.map(dataset => ({ ...dataset, data: sortedTitheDates.length ? dataset.data : [0] })) }],
+        ['tithesPerMonthChart', 'line', { labels: sortedTitheDates.length ? sortedTitheDates : [reportData.tithesUnavailable ? 'Tithes unavailable' : 'No tithe records'], datasets: titheDatasets.map(dataset => ({ ...dataset, data: sortedTitheDates.length ? dataset.data : [0] })) }],
         ['propheticSoulsChart', 'line', {
           labels: propheticLabels,
           datasets: propheticSoulDatasets.map(dataset => ({
