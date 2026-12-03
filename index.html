@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <link rel="manifest" href="/manifest.json" />
@@ -1610,7 +1610,7 @@
             </div>
           </div>
           <div class="section-heading" style="margin-top:20px;">
-            <div><h4 style="margin:0;">Removed Member Records</h4><p class="muted-note" style="margin:4px 0 0;">Removed members are kept here until permanently deleted by an Overseer, Evangelist, or Prophet.</p></div>
+            <div><h4 style="margin:0;">Removed Member Records</h4><p class="muted-note" style="margin:4px 0 0;">Removed members are kept here until permanently deleted by an Overseer, Evangelist, Prophet, or the System Admin.</p></div>
             <button type="button" id="toggle-removed-members" class="btn btn-secondary" onclick="toggleRemovedMembers()">Show Removed Members</button>
           </div>
           <div id="removed-members-panel" style="display:none; margin-top:12px;">
@@ -1707,11 +1707,17 @@
             </div>
 
             <div style="grid-column:1/-1; margin-top:10px;">
+              <h4 style="margin:0 0 6px; font-size:0.9rem;">Non-Member Visitors</h4>
+              <p class="muted-note">Select returning Non-Member Visitors who attended this activity. Use the Visitors section below for new visitors.</p>
+              <div id="attendance-non-member-checklist"><p class="muted-note">No Non-Member Visitors recorded yet.</p></div>
+            </div>
+
+            <div style="grid-column:1/-1; margin-top:10px;">
               <div class="section-heading">
-                <h4 style="margin:0; font-size:0.9rem;">Visitors</h4>
+                <h4 style="margin:0; font-size:0.9rem;">Member Visitors &amp; Non-Member Visitors</h4>
                 <button type="button" class="btn btn-secondary" onclick="addVisitorRow('attendance-visitors')">+ Add Visitor</button>
               </div>
-              <p class="muted-note">Choose whether each visitor is attending alone or with family. Family souls are recorded separately.</p>
+              <p class="muted-note">A Member Visitor is a member of another congregation. A Non-Member Visitor is someone visiting for the first time or who is not yet a member. Choose whether each visitor is attending alone or with family. Family souls are recorded separately.</p>
               <div id="attendance-visitors"></div>
             </div>
             <button type="submit" class="btn btn-success" style="grid-column:1/-1; margin-top:10px;">Save Attendance</button>
@@ -1775,8 +1781,13 @@
             <div class="form-group"><label>Date</label><input type="date" id="testimony-activity-date" title="Example: 15 January 2026" onchange="loadTestimonyMembers()"><small class="muted-note">Example: 15 January 2026</small></div>
             <div style="grid-column:1/-1;"><p id="testimony-attendance-date-message" class="muted-note"></p><h4 style="margin:10px 0 6px; font-size:0.9rem;">Members Allocated to Congregation</h4><p class="muted-note">Expand a family to select the people present. Selecting the family checkbox selects all available family members.</p><div id="testimony-member-checklist"><p class="muted-note">Select a congregation to load members.</p></div></div>
             <div style="grid-column:1/-1;">
-              <div class="section-heading"><h4 style="margin:0; font-size:0.9rem;">Visitors</h4><button type="button" class="btn btn-secondary" onclick="addVisitorRow('testimony-visitors')">+ Add Visitor</button></div>
-              <p class="muted-note">Choose whether each visitor is attending alone or with family. Family souls are recorded separately.</p>
+              <h4 style="margin:0 0 6px; font-size:0.9rem;">Non-Member Visitors</h4>
+              <p class="muted-note">Select returning Non-Member Visitors who attended this activity. Use the Visitors section below for new visitors.</p>
+              <div id="testimony-non-member-checklist"><p class="muted-note">No Non-Member Visitors recorded yet.</p></div>
+            </div>
+            <div style="grid-column:1/-1;">
+              <div class="section-heading"><h4 style="margin:0; font-size:0.9rem;">Member Visitors &amp; Non-Member Visitors</h4><button type="button" class="btn btn-secondary" onclick="addVisitorRow('testimony-visitors')">+ Add Visitor</button></div>
+              <p class="muted-note">A Member Visitor is a member of another congregation. A Non-Member Visitor is someone visiting for the first time or who is not yet a member. Choose whether each visitor is attending alone or with family. Family souls are recorded separately.</p>
               <div id="testimony-visitors"></div>
             </div>
             <button type="submit" class="btn btn-success" style="grid-column:1/-1;">Save Testimony Attendance</button>
@@ -1789,6 +1800,12 @@
             <button type="button" class="btn btn-secondary" onclick="loadAttendanceHistory()">Refresh History</button>
           </div>
           <div id="testimony-attendance-history-body"><p class="muted-note">Attendance history loads when you open this module.</p></div>
+        </div>
+
+        <div class="dash-card">
+          <h3 style="margin-top:0;">Visitors</h3>
+          <p class="muted-note">Non-Member Visitors and Testimony Houses (not yet taken up) recorded in Attendance or Testimony Attendance. Each can be a potential Testimony House; use Add as Testimony House to capture them.</p>
+          <div id="non-member-visitors-body"><p class="muted-note">Visitors load when you open this module.</p></div>
         </div>
 
         <div class="dash-card">
@@ -3809,6 +3826,7 @@
       const detailedAttendance = table === 'attendance_records' && Array.isArray(record.attendees);
       Object.entries(record).forEach(([field, value]) => {
         if (RECORD_EDIT_EXCLUDED_FIELDS.has(field) || identityFields.has(field) ||
+            (table === 'attendance_visitors' && field === 'visitor_category') ||
             (table === 'tithes' && (field === 'allocation_type' || field === 'is_unallocated')) ||
             field.endsWith('_id') || (table === 'attendance_records' && field === 'attendees') ||
             (detailedAttendance && field === 'family_members_count') ||
@@ -3835,6 +3853,19 @@
         group.append(label, input);
         form.appendChild(group);
       });
+      if (table === 'attendance_visitors') {
+        const group = document.createElement('div');
+        group.className = 'form-group';
+        const label = document.createElement('label');
+        label.textContent = 'visitor category';
+        const select = document.createElement('select');
+        select.dataset.field = 'visitor_category';
+        select.dataset.kind = record.visitor_category ? 'string' : 'null';
+        select.innerHTML = '<option value="">Unclassified</option><option value="member_visitor">Member Visitor</option><option value="non_member_visitor">Non-Member Visitor</option>';
+        select.value = record.visitor_category || '';
+        group.append(label, select);
+        form.appendChild(group);
+      }
       if (table === 'tithes') {
         form.dataset.titheCongregation = String(record.congregation_id || '');
         const allocationGroup = document.createElement('div');
@@ -3973,6 +4004,7 @@
             payload[input.dataset.field] = input.value;
           }
         });
+        if (table === 'attendance_visitors' && payload.visitor_category === '') payload.visitor_category = null;
         if (table === 'tithes') {
           const allocation = form.querySelector('[data-tithe-allocation]');
           const officer = form.querySelector('[data-tithe-officer]');
@@ -4289,6 +4321,7 @@
       if (viewId === 'view-activity-attendance') {
         setupActivityModule();
         loadAttendanceHistory();
+        loadTestimonyRecords();
       }
       if (viewId === 'view-sunday-school') setupSundaySchool();
       if (viewId === 'view-priest-allocation') loadPriestAllocationCandidates();
@@ -4314,6 +4347,13 @@
       return Boolean(currentUserProfile) &&
         String(currentUserProfile.role || '').toLowerCase() === 'admin';
     }
+
+    function isAllocationOfficer() {
+      // Elders, Prophets, and Evangelists can allocate members
+      return ['Elder', 'Elder Sister', 'Prophet', 'Prophet Sister', 'Evangelist', 'Evangelist Sister']
+        .includes(currentUserRoleGroup);
+    }
+
 
     function isTenantAdministrator() {
       return isAdministrator() || (currentUserIsOverseer && !isApostle);
@@ -4502,11 +4542,20 @@
       const status = document.getElementById('priest-allocation-status');
       const body = document.getElementById('priest-allocation-body');
       document.getElementById('priest-allocation-overseership-heading').hidden = !isSystemAdmin;
-      document.getElementById('priest-allocation-heading').textContent =
-        isSystemAdmin ? 'Allocate Members to a Priest' : 'Allocate Members to Me';
-      document.getElementById('priest-allocation-description').textContent = isSystemAdmin
+      
+      const isOfficerAllocating = currentUserIsOverseer || isAllocationOfficer();
+      const headingText = isSystemAdmin ? 'Allocate Members to a Priest'
+        : isOfficerAllocating ? `Allocate Members (${currentUserRoleGroup})`
+        : 'Allocate Members to Me';
+      document.getElementById('priest-allocation-heading').textContent = headingText;
+      
+      const descriptionText = isSystemAdmin
         ? 'Unallocated members across all Overseerships are listed here. Choose an eligible Priest for each member or family; linked active children are allocated together. Youth records require a Youth assignment.'
+        : isOfficerAllocating
+        ? `Unallocated members in your served congregations are listed here. Choose an eligible Priest for each member or family; linked active children are allocated together. Youth records require a Youth assignment. You are allocating as a ${currentUserRoleGroup}.`
         : 'Unallocated members in your home and currently assigned congregations are listed here. Linked active family members are allocated together. Youth records require a Youth assignment.';
+      document.getElementById('priest-allocation-description').textContent = descriptionText;
+      
       refresh.disabled = true;
       body.replaceChildren();
       status.textContent = 'Loading unallocated members...';
@@ -4514,8 +4563,10 @@
         let candidates;
         if (isSystemAdmin) {
           candidates = await fetchPriestAllocationPages('system_admin_list_unallocated_members_with_initials');
-        } else {
+        } else if (currentUserIsPriest) {
           candidates = await fetchPriestAllocationPages('list_priest_unallocated_members_with_initials');
+        } else {
+          candidates = await fetchPriestAllocationPages('list_officer_unallocated_members_with_initials');
         }
         for (const candidate of candidates) {
           const row = document.createElement('tr');
@@ -4541,12 +4592,19 @@
             action.appendChild(button);
           } else if (candidate.block_reason) {
             action.textContent = candidate.block_reason;
-          } else {
+          } else if (currentUserIsPriest) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'btn btn-primary';
             button.textContent = 'Allocate to me';
             button.addEventListener('click', () => claimPriestMember(candidate));
+            action.appendChild(button);
+          } else {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-secondary';
+            button.textContent = 'Choose Priest';
+            button.addEventListener('click', () => chooseOfficerPriestForAllocation(candidate, action, button));
             action.appendChild(button);
           }
           row.appendChild(action);
@@ -4619,6 +4677,61 @@
       }
     }
 
+    async function chooseOfficerPriestForAllocation(candidate, action, button) {
+      if (priestAllocationBusy) return;
+      priestAllocationBusy = true;
+      const refresh = document.getElementById('priest-allocation-refresh');
+      const status = document.getElementById('priest-allocation-status');
+      refresh.disabled = true;
+      button.disabled = true;
+      status.textContent = 'Loading eligible Priests...';
+      try {
+        const priests = await fetchPriestAllocationPages('list_officer_allocation_priests', {
+          target_id: candidate.member_id
+        });
+        action.replaceChildren();
+        if (!priests.length) {
+          action.textContent = 'No eligible Priest found. Check congregation, Youth, and family allocations.';
+        } else {
+          const select = document.createElement('select');
+          select.setAttribute('aria-label', 'Select a Priest');
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = '-- Select Priest --';
+          select.appendChild(placeholder);
+          for (const priest of priests) {
+            const option = document.createElement('option');
+            option.value = priest.member_id;
+            option.textContent = `${priest.role_group} ${priest.first_name} ${priest.surname}`;
+            select.appendChild(option);
+          }
+          const allocate = document.createElement('button');
+          allocate.type = 'button';
+          allocate.className = 'btn btn-primary';
+          allocate.textContent = 'Allocate';
+          allocate.addEventListener('click', () => {
+            const priest = priests.find(item => String(item.member_id) === select.value);
+            if (!priest) {
+              status.textContent = 'Select a Priest before allocating.';
+              return;
+            }
+            claimOfficerMember(candidate, priest);
+          });
+          action.appendChild(select);
+          action.appendChild(allocate);
+        }
+        status.textContent = priests.length ? 'Select an eligible Priest.' : 'No eligible Priest is available for this record.';
+      } catch (error) {
+        console.error('Could not load eligible Priests:', error);
+        status.textContent = error.message || 'Could not load eligible Priests.';
+      } finally {
+        priestAllocationBusy = false;
+        refresh.disabled = false;
+        button.disabled = false;
+      }
+    }
+
+
     async function claimPriestMember(candidate, priest = null) {
       if (priestAllocationBusy) return;
       const name = `${candidate.first_name || candidate.initials || ''} ${candidate.surname || ''}`.trim();
@@ -4652,6 +4765,37 @@
         refresh.disabled = false;
       }
     }
+
+    async function claimOfficerMember(candidate, priest) {
+      if (priestAllocationBusy || !priest) return;
+      const name = `${candidate.first_name || candidate.initials || ''} ${candidate.surname || ''}`.trim();
+      const priestName = `${priest.role_group} ${priest.first_name} ${priest.surname}`;
+      if (!window.confirm(`Allocate ${name} and any linked active children to ${priestName}?`)) return;
+      priestAllocationBusy = true;
+      const refresh = document.getElementById('priest-allocation-refresh');
+      const status = document.getElementById('priest-allocation-status');
+      const body = document.getElementById('priest-allocation-body');
+      refresh.disabled = true;
+      body.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      status.textContent = 'Allocating member...';
+      try {
+        const { error } = await supabaseClient.rpc('claim_officer_unallocated_member', {
+          target_id: candidate.member_id, target_priest_id: priest.member_id
+        });
+        if (error) throw error;
+        await loadDashboardData();
+        priestAllocationBusy = false;
+        await loadPriestAllocationCandidates(`${name} was allocated to ${priestName}.`);
+      } catch (error) {
+        console.error('Could not allocate member:', error);
+        status.textContent = error.message || 'Could not allocate member. Refresh the list and try again.';
+        body.querySelectorAll('button').forEach(button => { button.disabled = false; });
+      } finally {
+        priestAllocationBusy = false;
+        refresh.disabled = false;
+      }
+    }
+
 
     const SUNDAY_SCHOOL_GROUPS = [
       'Group 1 (ages 6–8)', 'Group 2 (ages 9–11)',
@@ -5565,7 +5709,7 @@
       if (!isApostle) permittedViews.add('view-my-information');
       if (canOpenSundaySchool()) permittedViews.add('view-sunday-school');
       if (canManageAccountInvitations()) permittedViews.add('view-account-invitations');
-      if (currentUserIsPriest || isSystemAdmin) permittedViews.add('view-priest-allocation');
+      if (currentUserIsPriest || isSystemAdmin || currentUserIsOverseer || isAllocationOfficer()) permittedViews.add('view-priest-allocation');
       if (canOpenShepherd()) permittedViews.add('view-shepherd');
       document.querySelectorAll('[data-dashboard-view]').forEach(element => {
         element.hidden = !permittedViews.has(element.dataset.dashboardView);
@@ -7784,7 +7928,7 @@
     }
 
     function canPermanentlyDeleteRemovedMembers() {
-      return [
+      return isSystemAdmin || [
         'Overseer', 'Overseer Sister',
         'Evangelist', 'Evangelist Sister',
         'Prophet', 'Prophet Sister'
@@ -7793,7 +7937,7 @@
 
     async function permanentlyDeleteMember(memberId) {
       if (!canPermanentlyDeleteRemovedMembers()) {
-        window.alert('Only Overseers, Evangelists, or Prophets can permanently delete removed members.');
+        window.alert('Only Overseers, Evangelists, Prophets, or the System Admin can permanently delete removed members.');
         return;
       }
       const member = cachedMembers.find(item =>
@@ -10016,9 +10160,13 @@
       const groups = new Map();
       records.forEach(item => {
         const key = JSON.stringify([item.date, item.activity, item.congregationId]);
-        if (!groups.has(key)) groups.set(key, { ...item, members: 0, visitors: 0, rows: [] });
+        if (!groups.has(key)) groups.set(key, { ...item, members: 0, visitors: 0, nonMemberVisitors: 0, memberVisitors: 0, rows: [] });
         const group = groups.get(key);
         group[item.table === 'attendance_records' ? 'members' : 'visitors'] += Number(item.souls);
+        if (item.table === 'attendance_visitors') {
+          if (item.record.visitor_category === 'non_member_visitor') group.nonMemberVisitors += Number(item.souls);
+          if (item.record.visitor_category === 'member_visitor') group.memberVisitors += Number(item.souls);
+        }
         group.rows.push(item);
       });
       const notice = unavailableRecords
@@ -10038,9 +10186,16 @@
             : !people.length && (item.family || Number(item.souls) > 1)
               ? '<div class="muted-note">Individual attendees not recorded</div>'
               : '';
-          return `<tr><td>${escapeHospitalHtml(label || '')}${names}</td><td>${item.table === 'attendance_records' ? 'Member' : 'Visitor'}</td><td>${escapeHospitalHtml(item.souls)}</td><td>${renderOperationalRecordActions(item.table, item.record)}</td></tr>`;
+          const typeLabel = item.table === 'attendance_records' ? 'Member' : visitorCategoryLabel(item.record.visitor_category);
+          const home = item.table === 'attendance_visitors' && item.record.home_congregation
+            ? `<div class="muted-note">From ${escapeHospitalHtml(item.record.home_congregation)}</div>` : '';
+          return `<tr><td>${escapeHospitalHtml(label || '')}${names}${home}</td><td>${escapeHospitalHtml(typeLabel)}</td><td>${escapeHospitalHtml(item.souls)}</td><td>${renderOperationalRecordActions(item.table, item.record)}</td></tr>`;
         }).join('');
-        return `<details class="attendance-history-group"><summary><strong>${escapeHospitalHtml(group.date || 'Date not recorded')}</strong> &mdash; ${escapeHospitalHtml(group.activity || 'Activity not recorded')} &mdash; ${escapeHospitalHtml(group.congregation)} &mdash; ${group.members} member(s), ${group.visitors} visitor(s)</summary><div class="table-container"><table><thead><tr><th>Attendees</th><th>Type</th><th>Souls</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+        const visitorBreakdown = [
+          group.nonMemberVisitors ? `${group.nonMemberVisitors} non-member` : '',
+          group.memberVisitors ? `${group.memberVisitors} member visitor` : ''
+        ].filter(Boolean).join(', ');
+        return `<details class="attendance-history-group"><summary><strong>${escapeHospitalHtml(group.date || 'Date not recorded')}</strong> &mdash; ${escapeHospitalHtml(group.activity || 'Activity not recorded')} &mdash; ${escapeHospitalHtml(group.congregation)} &mdash; ${group.members} member(s), ${group.visitors} visitor(s)${visitorBreakdown ? ` (${visitorBreakdown})` : ''}</summary><div class="table-container"><table><thead><tr><th>Attendees</th><th>Type</th><th>Souls</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
       }).join('') : '<p class="muted-note">No attendance history.</p>');
     }
 
@@ -10108,6 +10263,7 @@
           };
         });
         const records = [...memberRows, ...visitorRows];
+        setVisitorRecords(visitorRows.map(item => item.record));
         renderAttendanceHistory(body, records, unavailableRecords.length);
         renderAttendanceHistory(testimonyBody, records.filter(item =>
           ['Monday Testimony', 'Thursday Testimony'].includes(item.activity)
@@ -10138,18 +10294,257 @@
       return true;
     }
 
+    const VISITOR_CATEGORY_LABELS = {
+      member_visitor: 'Member Visitor',
+      non_member_visitor: 'Non-Member Visitor'
+    };
+    let visitorDirectory = [];
+    let cachedVisitorRecords = [];
+
+    function refreshVisitorDirectory() {
+      visitorDirectory = buildNonMemberVisitorDirectory(cachedVisitorRecords, cachedTestimonyRecords);
+      renderNonMemberVisitors();
+    }
+
+    function setVisitorRecords(records) {
+      cachedVisitorRecords = records || [];
+      refreshVisitorDirectory();
+    }
+    function visitorCategoryLabel(category) {
+      return VISITOR_CATEGORY_LABELS[category] || 'Visitor (unclassified)';
+    }
+
+    function getVisitorIdentityKey(record) {
+      return [record.first_name, record.surname].map(part => String(part || '').trim().toLowerCase()).join('|') +
+        '|' + String(record.contact_number || '').replace(/\D/g, '');
+    }
+
+    function buildNonMemberVisitorDirectory(visitorRecords, houses) {
+      const capturedNames = new Set((houses || []).map(house =>
+        [house.first_name, house.surname].map(part => String(part || '').trim().toLowerCase()).join('|')));
+      const people = new Map();
+      (visitorRecords || []).filter(record => record.visitor_category === 'non_member_visitor').forEach(record => {
+        const key = getVisitorIdentityKey(record);
+        if (!people.has(key)) {
+          people.set(key, {
+            key, first_name: record.first_name, surname: record.surname, contact_number: record.contact_number,
+            congregation_id: record.congregation_id, souls: record.family_souls_count || 1,
+            firstDate: record.activity_date, lastDate: record.activity_date, sessions: new Set()
+          });
+        }
+        const person = people.get(key);
+        person.sessions.add(`${record.activity_date}|${record.activity_type}`);
+        if (String(record.activity_date || '') < String(person.firstDate || '')) person.firstDate = record.activity_date;
+        if (String(record.activity_date || '') >= String(person.lastDate || '')) {
+          person.lastDate = record.activity_date;
+          person.congregation_id = record.congregation_id;
+          person.souls = record.family_souls_count || person.souls;
+          person.contact_number = record.contact_number || person.contact_number;
+        }
+      });
+      const nameKey = person => [person.first_name, person.surname]
+        .map(part => String(part || '').trim().toLowerCase()).join('|');
+      const visitorNames = new Set(Array.from(people.values(), nameKey));
+      // Testimony houses that are not yet members count as Non-Member Visitors.
+      (houses || []).filter(house => !house.taken_up_member_id && house.first_name && house.surname &&
+        !visitorNames.has(nameKey(house))).forEach(house => {
+        const contact = house.contact_number || 'Not provided';
+        const key = getVisitorIdentityKey({ first_name: house.first_name, surname: house.surname, contact_number: contact });
+        if (people.has(key)) return;
+        people.set(key, {
+          key, first_name: house.first_name, surname: house.surname, contact_number: contact,
+          congregation_id: house.congregation_id, souls: house.family_souls_count || 1,
+          firstDate: house.testimony_date, lastDate: '', sessions: new Set()
+        });
+        visitorNames.add(nameKey(house));
+      });
+      return Array.from(people.values()).map(person => ({
+        ...person,
+        attendances: person.sessions.size,
+        isTestimonyHouse: capturedNames.has([person.first_name, person.surname]
+          .map(part => String(part || '').trim().toLowerCase()).join('|'))
+      })).sort((left, right) => String(right.lastDate || '').localeCompare(String(left.lastDate || '')) ||
+        String(left.surname || '').localeCompare(String(right.surname || '')));
+    }
+
+    function renderNonMemberVisitors() {
+      const testimonyBody = document.getElementById('non-member-visitors-body');
+      if (!testimonyBody) {
+        renderNonMemberChecklists();
+        return;
+      }
+      const congregationNames = new Map(cachedCongregations.map(congregation =>
+        [String(congregation.congregation_id), congregation.congregation_name || String(congregation.congregation_id)]));
+      if (!visitorDirectory.length) {
+        testimonyBody.innerHTML = '<p class="muted-note">No Non-Member Visitors recorded yet.</p>';
+        renderNonMemberChecklists();
+        return;
+      }
+      const rows = visitorDirectory.map(person => {
+        const sourceRecord = cachedVisitorRecords.find(r => getVisitorIdentityKey(r) === person.key);
+        const deleteButton = sourceRecord
+          ? `<button type="button" class="btn btn-secondary" style="padding:4px 8px;font-size:0.75rem;color:var(--danger);" onclick="deleteNonMemberVisitor('${encodeURIComponent(JSON.stringify(sourceRecord))}')">Delete</button>`
+          : '';
+        const action = person.isTestimonyHouse
+          ? `<span class="muted-note">Captured as Testimony House</span> ${deleteButton}`
+          : `<button type="button" class="btn btn-secondary" style="padding:4px 8px;font-size:0.75rem;" onclick="captureVisitorAsTestimonyHouse('${encodeURIComponent(person.key)}')">Add as Testimony House</button> ${deleteButton}`;
+        return `<tr>
+          <td>${escapeHospitalHtml(`${person.first_name || ''} ${person.surname || ''}`.trim())}${person.isTestimonyHouse ? ' <span class="muted-note">(Testimony House)</span>' : ''}</td>
+          <td>${escapeHospitalHtml(person.contact_number || '')}</td>
+          <td>${escapeHospitalHtml(person.souls)}</td>
+          <td>${escapeHospitalHtml(congregationNames.get(String(person.congregation_id)) || person.congregation_id || '')}</td>
+          <td>${escapeHospitalHtml(person.firstDate || '')}</td>
+          <td>${escapeHospitalHtml(person.lastDate || '')}</td>
+          <td>${escapeHospitalHtml(person.attendances)}</td>
+          <td>${action}</td>
+        </tr>`;
+      }).join('');
+      testimonyBody.innerHTML = `<div class="table-container"><table><thead><tr><th>Name</th><th>Contact</th><th>Souls</th><th>Congregation</th><th>First visit</th><th>Last attended</th><th>Times attended</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      renderNonMemberChecklists();
+    }
+
+    const NON_MEMBER_CHECKLISTS = [
+      { listId: 'attendance-non-member-checklist', activityId: 'attendance-activity-type', dateId: 'attendance-date' },
+      { listId: 'testimony-non-member-checklist', activityId: 'testimony-activity-type', dateId: 'testimony-activity-date' }
+    ];
+
+    function renderNonMemberChecklists() {
+      NON_MEMBER_CHECKLISTS.forEach(({ listId, activityId, dateId }) => {
+        const list = document.getElementById(listId);
+        if (!list) return;
+        const previous = new Set(Array.from(list.querySelectorAll('.non-member-visitor-check:checked'), input => input.value));
+        const activity = document.getElementById(activityId)?.value || '';
+        const date = document.getElementById(dateId)?.value || '';
+        const recorded = new Set(cachedVisitorRecords
+          .filter(record => record.activity_type === activity && String(record.activity_date) === date)
+          .map(getVisitorIdentityKey));
+        list.innerHTML = visitorDirectory.length ? visitorDirectory.map(person => {
+          const value = escapeHospitalHtml(encodeURIComponent(person.key));
+          const done = recorded.has(person.key);
+          const name = `${person.first_name || ''} ${person.surname || ''}`.trim();
+          return `<label class="checklist-item"><input type="checkbox" class="non-member-visitor-check" value="${value}" ${done ? 'disabled' : previous.has(encodeURIComponent(person.key)) ? 'checked' : ''}> ${escapeHospitalHtml(name)}${person.isTestimonyHouse ? ' (Testimony House)' : ''} (${escapeHospitalHtml(person.souls)} soul${person.souls > 1 ? 's' : ''}${person.contact_number ? `, ${escapeHospitalHtml(person.contact_number)}` : ''})${done ? ' <span class="muted-note">already recorded for this activity and date</span>' : ''}</label>`;
+        }).join('') : '<p class="muted-note">No Non-Member Visitors recorded yet.</p>';
+      });
+    }
+
+    function getSelectedNonMemberPayloads(config, context) {
+      const list = document.getElementById(config.nonMemberListId);
+      if (!list) return [];
+      return Array.from(list.querySelectorAll('.non-member-visitor-check:checked:not(:disabled)')).map(input => {
+        const person = visitorDirectory.find(item => item.key === decodeURIComponent(input.value));
+        if (!person) throw new Error('A selected visitor is no longer available. Refresh and try again.');
+        return {
+          congregation_id: context.congregationId,
+          officer_member_id: context.officerId,
+          activity_type: context.activity,
+          activity_date: context.date,
+          first_name: person.first_name,
+          surname: person.surname,
+          contact_number: person.contact_number || 'Not provided',
+          visitor_type: person.souls > 1 ? 'family' : 'single',
+          visitor_category: 'non_member_visitor',
+          home_congregation: null,
+          family_souls_count: person.souls || 1,
+          recorded_by: currentUser.id
+        };
+      });
+    }
+
+    document.addEventListener('change', event => {
+      if (NON_MEMBER_CHECKLISTS.some(item => event.target.id === item.activityId || event.target.id === item.dateId)) {
+        renderNonMemberChecklists();
+      }
+    });
+
+    function captureVisitorAsTestimonyHouse(encodedKey) {
+      const person = visitorDirectory.find(item => item.key === decodeURIComponent(encodedKey));
+      if (!person) {
+        setModuleStatus('testimony-status', 'That visitor is no longer available. Refresh and try again.', 'error');
+        return;
+      }
+      document.getElementById('testimony-congregation-select').value = String(person.congregation_id || '');
+      filterTestimonyOfficers();
+      document.getElementById('testimony-category').value = 'Testimony House';
+      document.getElementById('testimony-first-name').value = person.first_name || '';
+      document.getElementById('testimony-surname').value = person.surname || '';
+      document.getElementById('testimony-contact').value = person.contact_number || '';
+      document.getElementById('testimony-souls-count').value = person.souls || 1;
+      document.getElementById('testimony-comments').value =
+        `Non-Member Visitor; first attended ${person.firstDate || 'date not recorded'}, attended ${person.attendances} time(s).`;
+      setModuleStatus('testimony-status', 'Visitor details copied. Add the address and officer, then save the Testimony Entry.', 'success');
+      document.getElementById('testimony-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function deleteNonMemberVisitor(encodedRecord) {
+      let record;
+      try {
+        record = JSON.parse(decodeURIComponent(encodedRecord));
+        const name = `${record.first_name || ''} ${record.surname || ''}`.trim();
+        if (!confirm(`Delete the Non-Member Visitor record for ${name}? This action will remove them from the visitor list and their attendance records will no longer be tracked.`)) return;
+        const congregationId = record.congregation_id;
+        if (!congregationId || !getTenantCongregationIds().has(String(congregationId))) {
+          throw new Error('This record is outside the current overseership or has no tenant congregation.');
+        }
+        const { error } = await supabaseClient.from('operational_record_archive').insert([{
+          overseership_id: getCurrentOverseershipId(),
+          congregation_id: congregationId,
+          entity_table: 'attendance_visitors',
+          record_id: record.id,
+          record_data: record,
+          deleted_by: currentUser.id
+        }]);
+        if (error) throw error;
+        cachedOperationalArchive.push({
+          entity_table: 'attendance_visitors', record_id: record.id, record_data: record,
+          congregation_id: congregationId, overseership_id: getCurrentOverseershipId(),
+          archive_id: `pending-${Date.now()}`, deleted_at: new Date().toISOString()
+        });
+        cachedVisitorRecords = cachedVisitorRecords.filter(r => r.id !== record.id);
+        refreshVisitorDirectory();
+        setModuleStatus('testimony-status', `${name} has been removed from the visitor list.`, 'success');
+      } catch (error) {
+        window.alert(`Could not delete visitor record: ${error.message || 'Unexpected error.'}`);
+      }
+    }
+
     function addVisitorRow(id) {
       const container = document.getElementById(id);
       if (!container) return;
       const div = document.createElement('div');
       div.className = 'visitor-row';
-      div.innerHTML = '<div class="form-group"><label>Visitor Type</label><select class="visitor-family-type" onchange="toggleVisitorFamilyFields(this)"><option value="single">Single visitor</option><option value="family">Family</option></select></div>' +
+      const known = visitorDirectory.map(person =>
+        `<option value="${escapeHospitalHtml(encodeURIComponent(person.key))}">${escapeHospitalHtml(`${person.first_name || ''} ${person.surname || ''}`.trim())}</option>`).join('');
+      div.innerHTML = '<div class="form-group"><label>Visitor Category</label><select class="visitor-category" required onchange="toggleVisitorCategoryFields(this)"><option value="">-- Select --</option><option value="member_visitor">Member Visitor</option><option value="non_member_visitor">Non-Member Visitor</option></select></div>' +
+        `<div class="form-group visitor-known-group" style="display:none;"><label>Returning Visitor</label><select class="visitor-known" onchange="fillKnownVisitor(this)"><option value="">-- New visitor --</option>${known}</select></div>` +
+        '<div class="form-group visitor-home-group" style="display:none;"><label>Home Congregation</label><input class="visitor-home-congregation" type="text" placeholder="e.g. Pretoria"></div>' +
+        '<div class="form-group"><label>Visitor Type</label><select class="visitor-family-type" onchange="toggleVisitorFamilyFields(this)"><option value="single">Single visitor</option><option value="family">Family</option></select></div>' +
         '<div class="form-group visitor-family-souls-group" style="display:none;"><label>Souls in Family</label><input class="visitor-family-souls" type="number" min="2" step="1" value="2" placeholder="e.g. 4"></div>' +
         '<div class="form-group"><label>First Name</label><input class="visitor-first-name" type="text" required placeholder="e.g. Michael"></div>' +
         '<div class="form-group"><label>Surname</label><input class="visitor-surname" type="text" required placeholder="e.g. Mokoena"></div>' +
         '<div class="form-group"><label>Contact Number</label><input class="visitor-contact" type="text" required placeholder="e.g. 071 234 5678"></div>' +
         '<button type="button" class="btn btn-danger" onclick="this.parentElement.remove()">Remove</button>';
       container.appendChild(div);
+    }
+
+    function toggleVisitorCategoryFields(select) {
+      const row = select.closest('.visitor-row');
+      const knownGroup = row?.querySelector('.visitor-known-group');
+      const homeGroup = row?.querySelector('.visitor-home-group');
+      if (knownGroup) knownGroup.style.display = select.value === 'non_member_visitor' && visitorDirectory.length ? 'flex' : 'none';
+      if (homeGroup) homeGroup.style.display = select.value === 'member_visitor' ? 'flex' : 'none';
+    }
+
+    function fillKnownVisitor(select) {
+      const row = select.closest('.visitor-row');
+      const person = visitorDirectory.find(item => item.key === decodeURIComponent(select.value || ''));
+      if (!row || !person) return;
+      row.querySelector('.visitor-first-name').value = person.first_name || '';
+      row.querySelector('.visitor-surname').value = person.surname || '';
+      row.querySelector('.visitor-contact').value = person.contact_number || '';
+      const typeSelect = row.querySelector('.visitor-family-type');
+      typeSelect.value = person.souls > 1 ? 'family' : 'single';
+      toggleVisitorFamilyFields(typeSelect);
+      if (person.souls > 1) row.querySelector('.visitor-family-souls').value = person.souls;
     }
 
     function toggleVisitorFamilyFields(select) {
@@ -10169,9 +10564,14 @@
         const surname = row.querySelector('.visitor-surname')?.value.trim() || '';
         const contactNumber = row.querySelector('.visitor-contact')?.value.trim() || '';
         const visitorType = row.querySelector('.visitor-family-type')?.value || 'single';
+        const category = row.querySelector('.visitor-category')?.value || '';
+        const homeCongregation = row.querySelector('.visitor-home-congregation')?.value.trim() || '';
         const familySouls = visitorType === 'family'
           ? Number(row.querySelector('.visitor-family-souls')?.value)
           : 1;
+        if (!VISITOR_CATEGORY_LABELS[category]) {
+          throw new Error('Choose Member Visitor or Non-Member Visitor for each visitor.');
+        }
         if (!firstName || !surname || !contactNumber ||
             !Number.isInteger(familySouls) || familySouls < (visitorType === 'family' ? 2 : 1)) {
           throw new Error('Complete each visitor’s first name, surname, contact number, and valid family souls count.');
@@ -10185,6 +10585,8 @@
           surname,
           contact_number: contactNumber,
           visitor_type: visitorType,
+          visitor_category: category,
+          home_congregation: category === 'member_visitor' ? homeCongregation || null : null,
           family_souls_count: familySouls,
           recorded_by: currentUser.id
         });
@@ -10206,6 +10608,12 @@
           activity,
           date
         });
+        visitorRows.push(...getSelectedNonMemberPayloads(config, {
+          congregationId,
+          officerId: document.getElementById(config.officerId).value || null,
+          activity,
+          date
+        }));
       } catch (error) {
         setModuleStatus(config.statusId, error.message, 'error');
         return;
@@ -10301,6 +10709,7 @@
         dateId: 'attendance-date',
         listId: 'attendance-member-list',
         visitorsId: 'attendance-visitors',
+        nonMemberListId: 'attendance-non-member-checklist',
         statusId: 'attendance-status',
         formId: 'attendance-form',
         afterSave: async () => {
@@ -10443,6 +10852,7 @@
       }
       cachedTestimonyRecords = getVisibleOperationalRecords('testimony_houses', housesResult.data || []);
       cachedTestimonyVisits = getVisibleOperationalRecords('testimony_house_visits', visitsResult.data || []);
+      refreshVisitorDirectory();
       const houseSelect = document.getElementById('testimony-visit-house');
       const selectedHouseId = houseSelect.value || selectedTestimonyHouseId;
       houseSelect.innerHTML = '<option value="">-- Select House --</option>' + cachedTestimonyRecords.map(record => {
@@ -10607,6 +11017,7 @@
         dateId: 'testimony-activity-date',
         listId: 'testimony-member-checklist',
         visitorsId: 'testimony-visitors',
+        nonMemberListId: 'testimony-non-member-checklist',
         statusId: 'testimony-status',
         formId: 'testimony-attendance-form',
         afterSave: async () => {
