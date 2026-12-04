@@ -10,6 +10,8 @@
   <script src="supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="congregation-census.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
@@ -1221,6 +1223,10 @@
             <h3 style="color:#107c41;">Reporting Dashboard</h3>
             <p>Interactive analytics, Summary cards, and comparative charts.</p>
           </div>
+          <div class="module-card" data-dashboard-view="view-officer-census" onclick="switchView('view-officer-census')" hidden style="border-left-color: #0078d4;">
+            <h3 style="color:#0078d4;">Census Reports</h3>
+            <p>Officer, Priestship and Overseership census for the last three completed months.</p>
+          </div>
           <div class="module-card" data-dashboard-view="view-account-invitations" onclick="switchView('view-account-invitations')" hidden>
             <h3>Operations: Account Invitations</h3>
             <p>Provision congregation-scoped accounts for Elders, Priests, and Underdeacons.</p>
@@ -1331,6 +1337,11 @@
               <label>Officer Assignment Role</label>
               <select id="new-officer-assignment-role" onchange="toggleHierarchyFields('new'); populateMemberOfficerOptions('new');"></select>
             </div>
+            <div class="form-group" id="new-widowhood-status-group" style="display:none;">
+              <label for="new-widowhood-status">Widow / Widower Status</label>
+              <select id="new-widowhood-status"><option value="">Not recorded</option><option value="Widow">Widow</option><option value="Widower">Widower</option></select>
+              <small class="muted-note">Recorded separately from the officer assignment.</small>
+            </div>
             <div class="form-group"><label>First Name</label><input type="text" id="new-first-name" placeholder="e.g. Michael"></div>
             <div class="form-group"><label>Initials</label><input type="text" id="new-initials" placeholder="e.g. J.P."></div>
             <div class="form-group"><label>Surname</label><input type="text" id="new-surname" placeholder="e.g. Mokoena"></div>
@@ -1418,7 +1429,7 @@
                 <li>Use the <strong>Officer template</strong> for Overseers, Prophets, Evangelists, Elders, Priests, and Underdeacons, including their Sister role groups.</li>
                 <li>Use the <strong>Member template</strong> for Brothers, Sisters, Youth, and Children.</li>
                 <li>The first row contains column headings such as <code>first_name</code>. Keep that row, and do not rename, remove, or rearrange its columns. Enter one person per row; leave unused optional cells blank.</li>
-                <li>The Officer template has an <code>officer_assignment_role</code> column. Fill it only when the administrator gives you an assignment to enter; the accepted values depend on the officer's role. For an Elder or Priest they include <code>Sunday School</code>, <code>Youth</code>, <code>Sunday School and Youth</code>, <code>Shepherd</code>, <code>Shepherd and Sunday School</code>, <code>Shepherd and Youth</code>, <code>Senior Citizens</code>, <code>Hospital</code>, <code>Resting</code>, <code>Freedom of the City</code>, <code>General</code>, <code>Special Tasks</code>, <code>Evangelical</code>, <code>Prophetic</code>, and <code>Evangelical / Prophetic</code>. For an Overseer, Prophet, or Evangelist, use only <code>Resting</code> or <code>Freedom of the City</code>. Otherwise, leave it blank.</li>
+                <li>The Officer template has an <code>officer_assignment_role</code> column. Fill it only when the administrator gives you an assignment to enter; the accepted values depend on the officer's role. For an Elder or Priest they include <code>Sunday School</code>, <code>Youth</code>, <code>Sunday School and Youth</code>, <code>Shepherd</code>, <code>Shepherd and Sunday School</code>, <code>Shepherd and Youth</code>, <code>Senior Citizens</code>, <code>Hospital</code>, <code>Resting</code>, <code>Freedom of the City</code>, <code>General</code>, <code>Special Tasks</code>, <code>Evangelical</code>, <code>Prophetic</code>, and <code>Evangelical / Prophetic</code>. For an Overseer, Prophet, or Evangelist, use only <code>Resting</code> or <code>Freedom of the City</code>. Otherwise, leave it blank. Record Widow / Widower status separately in the member form; it is not included in the spreadsheet.</li>
                 <li>Complete the template in Excel or another spreadsheet program. Keep the column headings in the first worksheet. You can upload the completed file as <strong>.xlsx</strong> or save it as <strong>.csv</strong>. Format ID columns as Text before entering numbers so Excel does not remove leading zeros or round digits.</li>
               </ul>
 
@@ -2352,6 +2363,40 @@
           </div>
         </div>
       </div>
+      <div id="view-officer-census" class="view-section">
+        <div class="dash-card">
+          <div class="section-heading" style="margin-bottom: 16px;">
+            <div>
+              <h3 style="margin: 0; color: var(--dash-primary);">Census Reports</h3>
+              <p class="muted-note">Individual activity over the last three completed calendar months.</p>
+            </div>
+            <div class="inline-actions">
+              <select id="officer-census-report-type" onchange="loadOfficerCensusReport()" style="padding:6px 8px;">
+                <option value="prophets">Four Fold Officers and Sisters</option>
+                <option value="elders">Elders & Single Elder Sisters</option>
+                <option value="priestship">Priestship families</option>
+                <option value="overseership">Overseership Census</option>
+                <option value="congregation">Congregation Census</option>
+              </select>
+              <select id="officer-census-priest" aria-label="Select Priest" onchange="loadOfficerCensusReport()" hidden></select>
+              <select id="officer-census-congregation" aria-label="Select congregation" onchange="loadOfficerCensusReport()" hidden></select>
+              <button type="button" class="btn btn-secondary" onclick="loadOfficerCensusReport()">Refresh</button>
+              <button type="button" class="btn btn-secondary" onclick="downloadOfficerCensusExcel()">Export to Excel</button>
+              <button type="button" class="btn btn-secondary" onclick="printOfficerCensusReport()">Print / Save PDF</button>
+            </div>
+          </div>
+          <p role="note"><strong>Verification pending:</strong> The revised report has not yet been checked with a signed-in Priest account. Review Unconfirmed records before relying on the figures.</p>
+          <p class="muted-note">Unconfirmed means incomplete attendance details may change the status. A dash means direct officer allocations are not recorded.</p>
+          <p id="officer-census-status" class="muted-note" role="status" aria-live="polite">Loading report...</p>
+          <div style="overflow-x:auto; margin-top:16px;">
+            <table id="officer-census-table" style="width:100%;border-collapse:collapse;">
+              <thead></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
       <div id="view-apostleship" class="view-section">
         <div class="dash-card apostle-dashboard">
           <div class="section-heading apostle-heading">
@@ -2579,6 +2624,15 @@
       <form id="edit-member-form" onsubmit="handleUpdateMember(event)" class="form-grid">
         <input type="hidden" id="edit-member-id">
         <p id="edit-linked-child-note" class="muted-note" style="grid-column:1/-1;" hidden>Congregation and family details are managed on the family head. Youth cannot be selected as a new role.</p>
+        <div id="edit-estrangement-panel" class="dash-card" style="grid-column:1/-1; margin:0;" hidden>
+          <h4 style="margin:0 0 8px;">Estranged designation</h4>
+          <p class="muted-note">Only the responsible Priest can change this designation. Each selection is saved separately and overrides attendance in census reports until cleared.</p>
+          <div><label><input id="edit-estrangement-member" type="checkbox" disabled> This member is Estranged</label>
+            <button type="button" id="save-estrangement-member" class="btn btn-secondary" disabled onclick="savePriestEstrangement('member')">Save member status</button></div>
+          <div id="edit-estrangement-sister-group" hidden><label><input id="edit-estrangement-sister" type="checkbox" disabled> Sister on the saved family record is Estranged</label>
+            <button type="button" id="save-estrangement-sister" class="btn btn-secondary" disabled onclick="savePriestEstrangement('sister')">Save Sister status</button></div>
+          <p id="edit-estrangement-status" role="status" aria-live="polite"></p>
+        </div>
         <div class="form-group"><label>Member / Officer Role</label><select id="edit-role-group" onchange="toggleHierarchyFields('edit'); checkSisterFields('edit'); populateMemberOfficerOptions('edit'); toggleAuxiliaryPowerFields('edit'); togglePriestChairmanFields('edit');"></select></div>
         <div class="form-group" id="edit-auxiliary-power-question" style="display:none;">
           <label>Serves as Auxiliary Power?</label>
@@ -2626,6 +2680,11 @@
         <div class="form-group" id="edit-officer-assignment-role-group" style="display:none;">
           <label>Officer Assignment Role</label>
           <select id="edit-officer-assignment-role" onchange="toggleHierarchyFields('edit'); populateMemberOfficerOptions('edit')"></select>
+        </div>
+        <div class="form-group" id="edit-widowhood-status-group" style="display:none;">
+          <label for="edit-widowhood-status">Widow / Widower Status</label>
+          <select id="edit-widowhood-status"><option value="">Not recorded</option><option value="Widow">Widow</option><option value="Widower">Widower</option></select>
+          <small class="muted-note">Recorded separately from the officer assignment.</small>
         </div>
         <div class="form-group"><label>First Name</label><input type="text" id="edit-first-name" placeholder="e.g. Michael"></div>
         <div class="form-group"><label>Initials</label><input type="text" id="edit-initials" placeholder="e.g. J.P."></div>
@@ -3300,6 +3359,7 @@
             'view-tithes',
             'view-hospitals',
             'view-reporting',
+            'view-officer-census',
             'view-account-invitations',
             'view-admin-activity',
             'view-overseership-management',
@@ -3315,6 +3375,7 @@
             (!isApostle || selectedView === 'view-apostleship') &&
             (selectedView !== 'view-admin-activity' || isTenantAdministrator()) &&
             (selectedView !== 'view-account-invitations' || canManageAccountInvitations()) &&
+            (selectedView !== 'view-officer-census' || canViewOfficerCensus()) &&
             (selectedView !== 'view-priest-allocation' || currentUserIsPriest || isSystemAdmin) &&
             (selectedView !== 'view-shepherd' || canOpenShepherd()) &&
             (!isSundaySchoolOnlyPriest() || ['view-sunday-school', 'view-reporting', 'view-priest-allocation', 'view-my-information', 'view-shepherd'].includes(selectedView));
@@ -3664,12 +3725,15 @@
         );
         if (error) throw error;
 
+        const censusOpen = document.getElementById('view-officer-census').classList.contains('active');
+        if (censusOpen) clearOfficerCensusReport('Loading report...');
         if (membersChannel) {
           supabaseClient.removeChannel(membersChannel);
           membersChannel = null;
         }
         await fetchUserProfile();
         await initDashboard();
+        if (censusOpen) loadOfficerCensusReport();
         if (sundaySchoolOpen && canOpenSundaySchool()) await setupSundaySchool();
         if (document.getElementById('view-account-invitations').classList.contains('active')) {
           await loadAccountInvitationCandidates();
@@ -4303,6 +4367,9 @@
       if (viewId === 'view-overseership-management' && !isSystemAdmin) {
         throw new Error('System Admin access is required to manage overseerships.');
       }
+      if (viewId === 'view-officer-census' && !canViewOfficerCensus()) {
+        throw new Error('Administrator or eligible Priest access is required to view census reports.');
+      }
       if (viewId === 'view-sunday-school' && !canOpenSundaySchool()) {
         alert('Sunday School is available to administrators and assigned Sunday School officers.');
         return;
@@ -4333,6 +4400,7 @@
       if (viewId === 'view-tithes') setupTithesModule();
       if (viewId === 'view-hospitals') setupHospitalsModule();
       if (viewId === 'view-reporting') loadReportData();
+      if (viewId === 'view-officer-census') loadOfficerCensusReport();
       if (viewId === 'view-admin-activity') loadUserActivityLog();
       if (viewId === 'view-overseership-management') loadOverseershipManagement();
       if (['view-activity-attendance', 'view-testimony', 'view-prophetic', 'view-shepherd'].includes(viewId)) {
@@ -4475,6 +4543,11 @@
       return currentUserIsPriest && !isAdministrator();
     }
 
+    function canViewOfficerCensus() {
+      return isSystemAdmin || isTenantAdministrator() ||
+        (isPriestOnly() && currentUserRoleGroup === 'Priest' && !isSundaySchoolOnlyPriest());
+    }
+
     function isShepherdSupervisor() {
       return !isSystemAdmin && !currentUserIsPriest &&
         ['Elder', 'Elder Sister', 'Overseer', 'Overseer Sister'].includes(currentUserRoleGroup);
@@ -4510,7 +4583,10 @@
       return matches.length === 1 &&
         ['Elder', 'Elder Sister'].includes(matches[0].role_group) &&
         !matches[0].is_placeholder &&
-        normalizeOfficerAssignmentRole(matches[0].officer_assignment_role || matches[0].elder_type) === 'shepherd and sunday school';
+        (normalizeOfficerAssignmentRole(matches[0].officer_assignment_role || matches[0].elder_type) === 'shepherd and sunday school' ||
+          (matches[0].role_group === 'Elder' &&
+            ['sunday school', 'sunday school and youth', 'youth & sunday school', 'youth and sunday school']
+              .includes(normalizeOfficerAssignmentRole(matches[0].officer_assignment_role || matches[0].elder_type))));
     }
 
     function isSundaySchoolOnlyPriest() {
@@ -5706,6 +5782,7 @@
         ]);
       if (isSystemAdmin) permittedViews.add('view-overseership-management');
       if (isSystemAdmin) permittedViews.add('view-apostleship');
+      if (canViewOfficerCensus()) permittedViews.add('view-officer-census');
       if (!isApostle) permittedViews.add('view-my-information');
       if (canOpenSundaySchool()) permittedViews.add('view-sunday-school');
       if (canManageAccountInvitations()) permittedViews.add('view-account-invitations');
@@ -6739,6 +6816,10 @@
     const FULL_LEGACY_OFFICER_ASSIGNMENT_ROLES = ['General', 'Special tasks', 'Freedom of the city'];
     const LIMITED_LEGACY_OFFICER_ASSIGNMENT_ROLES = ['Freedom of the city'];
 
+    function isWidowhoodOfficerRole(role) {
+      return /^(Underdeacon|Priest|Elder|Evangelist|Prophet|Overseer)( Sister)?$/.test(role);
+    }
+
     function toggleHierarchyFields(prefix) {
       const roleElem = document.getElementById(`${prefix}-role-group`);
       if (!roleElem) return;
@@ -6749,6 +6830,8 @@
       const oGroup = document.getElementById(`${prefix}-overseer-alloc-group`);
       const assignmentGroup = document.getElementById(`${prefix}-officer-assignment-role-group`);
       const assignmentSelect = document.getElementById(`${prefix}-officer-assignment-role`);
+      const widowhoodGroup = document.getElementById(`${prefix}-widowhood-status-group`);
+      if (widowhoodGroup) widowhoodGroup.style.display = isWidowhoodOfficerRole(role) ? 'flex' : 'none';
 
       if (pGroup) pGroup.style.display = 'none';
       if (eGroup) eGroup.style.display = 'none';
@@ -6849,8 +6932,7 @@
       const roleGroup = document.getElementById(`${prefix}-role-group`)?.value || '';
       const questionGroup = document.getElementById(`${prefix}-priest-chairman-question`);
       
-      // Show question only for Priest or Priest Sister roles
-      const isPriest = ['Priest', 'Priest Sister'].includes(roleGroup);
+      const isPriest = roleGroup === 'Priest';
       if (questionGroup) questionGroup.style.display = isPriest ? 'flex' : 'none';
       
       // Reset and hide dropdown if role changes
@@ -7336,10 +7418,13 @@
         burial_fund: document.getElementById('new-burial-fund').value,
         is_auxiliary_power: ['Brother', 'Sister'].includes(roleGroup) ? document.querySelector('input[name="new-is-auxiliary-power"]:checked')?.value === 'true' : false,
         auxiliary_power_role: ['Brother', 'Sister'].includes(roleGroup) && document.querySelector('input[name="new-is-auxiliary-power"]:checked')?.value === 'true' ? document.getElementById('new-auxiliary-power-role').value || null : null,
-        is_chairman: ['Priest', 'Priest Sister'].includes(roleGroup) ? document.querySelector('input[name="new-is-chairman"]:checked')?.value === 'true' : false,
-        chairman_type: ['Priest', 'Priest Sister'].includes(roleGroup) && document.querySelector('input[name="new-is-chairman"]:checked')?.value === 'true' ? document.getElementById('new-priest-chairman-type').value || null : null,
+        is_chairman: roleGroup === 'Priest' ? document.querySelector('input[name="new-is-chairman"]:checked')?.value === 'true' : false,
+        chairman_type: roleGroup === 'Priest' && document.querySelector('input[name="new-is-chairman"]:checked')?.value === 'true' ? document.getElementById('new-priest-chairman-type').value || null : null,
         is_active: true
       };
+      if (isWidowhoodOfficerRole(roleGroup) && document.getElementById('new-widowhood-status').value) {
+        payload.widowhood_status = document.getElementById('new-widowhood-status').value;
+      }
 
       try {
         validateMemberAllocation('new', roleGroup);
@@ -7366,6 +7451,92 @@
       }
     }
 
+    let estrangementRequest = 0;
+    let estrangementSaved = null;
+    let estrangementSisterId = null;
+
+    async function loadPriestEstrangement(member) {
+      const request = ++estrangementRequest;
+      const panel = document.getElementById('edit-estrangement-panel');
+      panel.hidden = currentUserRoleGroup !== 'Priest' || isSundaySchoolOnlyPriest() ||
+        !isPriestManagedMember(member);
+      estrangementSaved = null;
+      estrangementSisterId = member.sister_id_number || null;
+      if (panel.hidden) return;
+      const status = document.getElementById('edit-estrangement-status');
+      const sisterGroup = document.getElementById('edit-estrangement-sister-group');
+      sisterGroup.hidden = true;
+      for (const person of ['member', 'sister']) {
+        document.getElementById(`edit-estrangement-${person}`).disabled = true;
+        document.getElementById(`save-estrangement-${person}`).disabled = true;
+      }
+      status.textContent = 'Loading Estranged designation...';
+      try {
+        const { data, error } = await supabaseClient.rpc('get_priest_estrangement', {
+          target_id: String(member.member_id)
+        });
+        if (request !== estrangementRequest) return;
+        if (error) throw error;
+        if (!data || typeof data.member !== 'boolean' || typeof data.sister !== 'boolean' ||
+            typeof data.sister_available !== 'boolean') {
+          throw new Error('The database returned an invalid designation.');
+        }
+        estrangementSaved = { member: data.member, sister: data.sister };
+        sisterGroup.hidden = !data.sister_available;
+        for (const person of ['member', 'sister']) {
+          document.getElementById(`edit-estrangement-${person}`).checked = data[person];
+          const unavailable = person === 'sister' && !data.sister_available;
+          document.getElementById(`edit-estrangement-${person}`).disabled = unavailable;
+          document.getElementById(`save-estrangement-${person}`).disabled = unavailable;
+        }
+        status.textContent = '';
+      } catch (error) {
+        if (request !== estrangementRequest) return;
+        status.textContent = `Could not load Estranged designation: ${error.message || 'Unexpected error.'}`;
+        console.error('Could not load Estranged designation:', error);
+      }
+    }
+
+    async function savePriestEstrangement(person) {
+      if (!estrangementSaved || !['member', 'sister'].includes(person)) return;
+      const request = estrangementRequest;
+      const status = document.getElementById('edit-estrangement-status');
+      const checkbox = document.getElementById(`edit-estrangement-${person}`);
+      const button = document.getElementById(`save-estrangement-${person}`);
+      if (person === 'sister' &&
+          (document.getElementById('edit-is-family').value !== 'family_unit' ||
+           document.getElementById('edit-sister-id-number').value.trim() !== estrangementSisterId)) {
+        status.textContent = 'Save and reopen the family record before changing the Sister status.';
+        return;
+      }
+      const marked = checkbox.checked;
+      checkbox.disabled = true;
+      button.disabled = true;
+      status.textContent = 'Saving Estranged designation...';
+      try {
+        const { error } = await supabaseClient.rpc('set_priest_estrangement', {
+          target_id: document.getElementById('edit-member-id').value,
+          target_person: person,
+          marked,
+          expected_sister_id: person === 'sister' ? estrangementSisterId : null
+        });
+        if (request !== estrangementRequest) return;
+        if (error) throw error;
+        estrangementSaved[person] = marked;
+        status.textContent = 'Estranged designation saved.';
+      } catch (error) {
+        if (request !== estrangementRequest) return;
+        checkbox.checked = estrangementSaved[person];
+        status.textContent = `Could not save Estranged designation: ${error.message || 'Unexpected error.'}`;
+        console.error('Could not save Estranged designation:', error);
+      } finally {
+        if (request === estrangementRequest) {
+          checkbox.disabled = false;
+          button.disabled = false;
+        }
+      }
+    }
+
     function openEditModal(memberId) {
       const m = cachedMembers.find(x => String(x.member_id) === String(memberId));
       if (!m) return;
@@ -7377,6 +7548,7 @@
           (linkedChild && !['Child', m.role_group].includes(option.value));
       });
       roleSelect.value = m.role_group || '';
+      document.getElementById('edit-widowhood-status').value = m.widowhood_status || '';
       document.getElementById('edit-linked-child-note').hidden = !linkedChild;
       document.getElementById('edit-congregation').disabled = linkedChild;
       document.getElementById('edit-is-family').disabled = linkedChild;
@@ -7454,7 +7626,7 @@
       // Populate priest chairman fields for edit
       const isChairman = m.is_chairman === true || String(m.is_chairman).toLowerCase() === 'true';
       const chairmanQuestion = document.getElementById('edit-priest-chairman-question');
-      if (['Priest', 'Priest Sister'].includes(m.role_group)) {
+      if (m.role_group === 'Priest') {
         // Show the question
         if (chairmanQuestion) chairmanQuestion.style.display = 'flex';
         const chairmanRadios = document.getElementsByName('edit-is-chairman');
@@ -7467,14 +7639,18 @@
         const chairmanGroup = document.getElementById('edit-priest-chairman-type-group');
         if (chairmanGroup) chairmanGroup.style.display = isChairman ? 'flex' : 'none';
       } else {
-        // Hide the question if not Priest/Priest Sister
+        // Hide the question for other roles
         if (chairmanQuestion) chairmanQuestion.style.display = 'none';
       }
       
       document.getElementById('edit-modal').style.display = 'flex';
+      void loadPriestEstrangement(m);
     }
 
-    function closeEditModal() { document.getElementById('edit-modal').style.display = 'none'; }
+    function closeEditModal() {
+      estrangementRequest++;
+      document.getElementById('edit-modal').style.display = 'none';
+    }
 
     async function handleUpdateMember(e) {
       e.preventDefault();
@@ -7597,9 +7773,15 @@
                 ? true : document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'false' ? false : null
               : false,
             auxiliary_power_role: ['Brother', 'Sister'].includes(roleGroup) && document.querySelector('input[name="edit-is-auxiliary-power"]:checked')?.value === 'true' ? document.getElementById('edit-auxiliary-power-role').value || null : null,
-            is_chairman: ['Priest', 'Priest Sister'].includes(roleGroup) ? document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' : false,
-            chairman_type: ['Priest', 'Priest Sister'].includes(roleGroup) && document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' ? document.getElementById('edit-priest-chairman-type').value || null : null
+            is_chairman: roleGroup === 'Priest' ? document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' : false,
+            chairman_type: roleGroup === 'Priest' && document.querySelector('input[name="edit-is-chairman"]:checked')?.value === 'true' ? document.getElementById('edit-priest-chairman-type').value || null : null
           };
+          if (isWidowhoodOfficerRole(roleGroup)) {
+            const widowhoodStatus = document.getElementById('edit-widowhood-status').value;
+            if (widowhoodStatus || Object.prototype.hasOwnProperty.call(currentMember, 'widowhood_status')) {
+              parentPayload.widowhood_status = widowhoodStatus || null;
+            }
+          }
           const childPayloads = familyChildren.map(child => {
             const childId = child.childId || crypto.randomUUID();
             const payload = buildFamilyChildPayload(child, parentPayload, childId);
@@ -13567,10 +13749,372 @@
       propheticDreamVisionChartInstance = window.propheticDreamVisionChartInstance;
     }
 
+    let officerCensusRequest = 0;
+    let officerCensusHasData = false;
+    let officerCensusContext = '';
+    let congregationCensusData = null;
+    const officerCensusMetrics = [
+      'household_adults', 'household_youth', 'household_children',
+      ...['active', 'semi_active', 'inactive', 'estranged', 'unconfirmed']
+        .flatMap(status => ['adults', 'youth', 'children'].map(category => `${status}_${category}`))
+    ];
+
+    function clearOfficerCensusReport(message) {
+      ++officerCensusRequest;
+      officerCensusHasData = false;
+      officerCensusContext = '';
+      congregationCensusData = null;
+      const table = document.getElementById('officer-census-table');
+      table.querySelector('colgroup')?.remove();
+      for (const section of ['thead', 'tbody', 'tfoot']) table.querySelector(section).innerHTML = '';
+      document.getElementById('officer-census-status').textContent = message;
+    }
+
+    function configureOfficerCensusSelection() {
+      const report = document.getElementById('officer-census-report-type');
+      const priestSelect = document.getElementById('officer-census-priest');
+      const congregationSelect = document.getElementById('officer-census-congregation');
+      const priestOnly = !(isSystemAdmin || isTenantAdministrator());
+      for (const option of report.options) option.hidden = priestOnly && option.value !== 'priestship';
+      if (priestOnly) report.value = 'priestship';
+      priestSelect.hidden = priestOnly || report.value !== 'priestship';
+      congregationSelect.hidden = priestOnly || report.value !== 'congregation';
+      if (!congregationSelect.hidden) {
+        const selected = congregationSelect.value;
+        congregationSelect.replaceChildren(new Option('Select a congregation', ''),
+          ...cachedCongregations.map(c => new Option(c.congregation_name, String(c.congregation_id))));
+        congregationSelect.value = cachedCongregations.some(c => String(c.congregation_id) === selected) ? selected : '';
+      }
+      if (!priestSelect.hidden) {
+        const selected = priestSelect.value;
+        const congregationIds = new Set(cachedCongregations.map(c => String(c.congregation_id)));
+        const priests = cachedPriests.filter(p => p.role_group === 'Priest' && !p.is_placeholder &&
+          !['sunday school', 'sunday school and youth', 'youth & sunday school', 'youth and sunday school']
+            .includes(normalizeOfficerAssignmentRole(p.officer_assignment_role || p.priest_type)) &&
+          congregationIds.has(String(p.congregation_id)));
+        priestSelect.replaceChildren(new Option('Select a Priest', ''),
+          ...priests.map(p => new Option(formatOfficerName(p), String(p.member_id))));
+        priestSelect.value = priests.some(p => String(p.member_id) === selected) ? selected : '';
+      }
+      return priestOnly ? null : priestSelect.value || null;
+    }
+
+    function validateOfficerCensusRows(rows) {
+      const groupIds = new Set();
+      for (const row of rows) {
+        if (typeof row.report_group_id !== 'string' || typeof row.allocation_unavailable !== 'boolean' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(row.period_start) || !/^\d{4}-\d{2}-\d{2}$/.test(row.period_end)) {
+          throw new Error('The census report returned incomplete results.');
+        }
+        if (groupIds.has(row.report_group_id)) throw new Error('The census report contains duplicate rows. Refresh and try again.');
+        groupIds.add(row.report_group_id);
+        for (const metric of officerCensusMetrics) {
+          if (row.allocation_unavailable ? row[metric] !== null :
+              !Number.isInteger(row[metric]) || row[metric] < 0) {
+            throw new Error('The census report returned invalid counts.');
+          }
+        }
+        if (!row.allocation_unavailable && ['adults', 'youth', 'children'].some(category =>
+          row[`household_${category}`] !== ['active', 'semi_active', 'inactive', 'estranged', 'unconfirmed']
+            .reduce((sum, status) => sum + row[`${status}_${category}`], 0))) {
+          throw new Error('The census report totals do not reconcile.');
+        }
+      }
+      if (rows.some(row => row.period_start !== rows[0].period_start || row.period_end !== rows[0].period_end)) {
+        throw new Error('The census reporting period changed. Refresh and try again.');
+      }
+    }
+
+    async function loadOfficerCensusReport() {
+      clearOfficerCensusReport('Loading report...');
+      const request = officerCensusRequest;
+      const statusEl = document.getElementById('officer-census-status');
+
+      try {
+        const selectedPriest = configureOfficerCensusSelection();
+        const reportSelect = document.getElementById('officer-census-report-type');
+        const reportType = reportSelect.value;
+        const congregationSelect = document.getElementById('officer-census-congregation');
+        const selectedCongregation = congregationSelect.value;
+        if (reportType === 'congregation' && !selectedCongregation) {
+          statusEl.textContent = 'Select a congregation to load its census.';
+          return;
+        }
+        if (reportType === 'priestship' && (isSystemAdmin || isTenantAdministrator()) && !selectedPriest) {
+          statusEl.textContent = 'Select a Priest to load their Priestship.';
+          return;
+        }
+        const data = [];
+        let expectedCount = null;
+        for (;;) {
+          const args = reportType === 'congregation'
+            ? { p_overseership_id: getCurrentOverseershipId(), p_congregation_id: selectedCongregation }
+            : { p_report_type: reportType, p_overseership_id: getCurrentOverseershipId(),
+                p_priest_id: reportType === 'priestship' ? selectedPriest : null };
+          const { data: page, error, count } = await supabaseClient.rpc(
+            reportType === 'congregation' ? 'congregation_census' : 'census_report_v2',
+            args, { count: 'exact' }).order('report_group_id').range(data.length, data.length + 999);
+          if (request !== officerCensusRequest) return;
+          if (error) throw error;
+          if (!Array.isArray(page) || !Number.isInteger(count) ||
+              (expectedCount !== null && expectedCount !== count)) {
+            throw new Error('The census report changed or could not be loaded completely. Refresh and try again.');
+          }
+          expectedCount = count;
+          data.push(...page);
+          if (data.length === count) break;
+          if (!page.length || data.length > count) throw new Error('The census report could not be loaded completely.');
+        }
+
+        if (data.length === 0) {
+          statusEl.textContent = 'No officers or members to display.';
+          return;
+        }
+        validateOfficerCensusRows(data);
+        if (reportType === 'congregation') {
+          const congregation = congregationSelect.selectedOptions[0].textContent;
+          const formatted = congregationCensusTable(data, congregation, data[0].period_end);
+          const table = document.getElementById('officer-census-table');
+          table.insertBefore(formatted.querySelector('colgroup'), table.firstChild);
+          table.querySelector('tbody').replaceChildren(...formatted.tBodies[0].children);
+          congregationCensusData = { rows: data, congregation, periodEnd: data[0].period_end };
+        } else {
+          renderOfficerCensusTable(data, reportType);
+        }
+        officerCensusHasData = true;
+        const priestSelect = document.getElementById('officer-census-priest');
+        const reportName = reportType === 'priestship' && selectedPriest
+          ? `Priestship: ${priestSelect.selectedOptions[0].textContent}`
+          : reportType === 'congregation' ? `Congregation: ${congregationSelect.selectedOptions[0].textContent}`
+            : reportSelect.selectedOptions[0].textContent;
+        officerCensusContext = `${reportName} | ${data[0].period_start} to ${data[0].period_end}`;
+        statusEl.textContent = `${officerCensusContext} | Showing ${data.length} rows.`;
+      } catch (err) {
+        if (request !== officerCensusRequest) return;
+        statusEl.textContent = `Error: ${err.message || 'Could not load the census report.'}`;
+        console.error('Officer census error:', err);
+      }
+    }
+
+    function renderOfficerCensusTable(data, reportType) {
+      const table = document.getElementById('officer-census-table');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+      const tfoot = table.querySelector('tfoot');
+      
+      // Clear existing content
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+      tfoot.innerHTML = '';
+      
+      // Build header
+      const headerRow = document.createElement('tr');
+      const headers = [
+        'NR', 'Name', 'Surname', 'Role', 'ID', 'Street #', 'Street', 'Congregation',
+        'Adults (A)', 'Youth (B)', 'Children (C)', 'Total Souls',
+        'Active-A', 'Active-B', 'Active-C',
+        'Semi-A', 'Semi-B', 'Semi-C',
+        'Inactive-A', 'Inactive-B', 'Inactive-C',
+        'Estranged-A', 'Estranged-B', 'Estranged-C',
+        'Unconfirmed-A', 'Unconfirmed-B', 'Unconfirmed-C'
+      ];
+      headers.forEach(h => {
+        const th = document.createElement('th');
+        th.textContent = h;
+        th.style.padding = '8px';
+        th.style.textAlign = /^(Adults|Youth|Children|Total Souls|Active|Semi|Inactive|Estranged|Unconfirmed|NR)/.test(h) ? 'right' : 'left';
+        th.style.borderBottom = '2px solid #ccc';
+        th.style.backgroundColor = '#f5f5f5';
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      
+      // Build rows
+      data.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid #ddd';
+        
+        const cells = [
+          idx + 1,
+          row.officer_name || '',
+          row.officer_surname || '',
+          row.officer_role || '',
+          row.officer_id || '',
+          row.street_number || '',
+          row.street_name || '',
+          row.suburb || '',
+          ...officerCensusMetrics.slice(0, 3).map(metric => row[metric] === null ? '—' : row[metric]),
+          row.allocation_unavailable ? '—' : row.household_adults + row.household_youth + row.household_children,
+          ...officerCensusMetrics.slice(3).map(metric => row[metric] === null ? '—' : row[metric])
+        ];
+        
+        cells.forEach((cell, cellIdx) => {
+          const td = document.createElement('td');
+          td.textContent = cell;
+          if (cellIdx === 4) td.setAttribute('data-t', 's');
+          td.style.padding = '8px';
+          td.style.textAlign = cellIdx === 0 || cellIdx >= 8 ? 'right' : 'left';
+          tr.appendChild(td);
+        });
+        
+        tbody.appendChild(tr);
+      });
+      
+      // Build totals row
+      if (data.length > 0) {
+        const totalsRow = document.createElement('tr');
+        totalsRow.style.fontWeight = 'bold';
+        totalsRow.style.borderTop = '2px solid #333';
+        totalsRow.style.backgroundColor = '#f9f9f9';
+        
+        const totals = [
+          '',
+          data.some(row => row.allocation_unavailable) ? 'TOTAL (known allocations)' : 'TOTAL',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          data.reduce((sum, row) => sum + (row.household_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.household_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.household_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.household_adults || 0) +
+            (row.household_youth || 0) + (row.household_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.active_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.active_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.active_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.semi_active_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.semi_active_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.semi_active_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.inactive_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.inactive_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.inactive_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.estranged_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.estranged_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.estranged_children || 0), 0),
+          data.reduce((sum, row) => sum + (row.unconfirmed_adults || 0), 0),
+          data.reduce((sum, row) => sum + (row.unconfirmed_youth || 0), 0),
+          data.reduce((sum, row) => sum + (row.unconfirmed_children || 0), 0)
+        ];
+        
+        totals.forEach((total, cellIdx) => {
+          const td = document.createElement('td');
+          td.textContent = total;
+          td.style.padding = '8px';
+          td.style.textAlign = cellIdx === 0 || cellIdx === 1 || cellIdx >= 8 ? 'right' : 'left';
+          totalsRow.appendChild(td);
+        });
+        
+        tfoot.appendChild(totalsRow);
+      }
+    }
+
+    async function downloadOfficerCensusExcel() {
+      const reportType = document.getElementById('officer-census-report-type').value;
+      const table = document.getElementById('officer-census-table');
+      
+      if (!officerCensusHasData || !table || !table.querySelector('tbody') || table.querySelector('tbody').children.length === 0) {
+        alert('No data to export. Please load a report first.');
+        return;
+      }
+      
+      try {
+        if (reportType === 'congregation') {
+          if (!congregationCensusData) throw new Error('Reload the congregation census before exporting.');
+          await exportCongregationCensus(congregationCensusData.rows, congregationCensusData.congregation,
+            congregationCensusData.periodEnd);
+          return;
+        }
+        const wb = window.XLSX.utils.book_new();
+        const ws = window.XLSX.utils.aoa_to_sheet([[officerCensusContext],
+          ['Unconfirmed: attendance details may change status. Dash: direct allocations unavailable.']]);
+        window.XLSX.utils.sheet_add_dom(ws, table, { origin: 'A4' });
+        window.XLSX.utils.book_append_sheet(wb, ws,
+          reportType === 'prophets' ? 'Four Fold' : reportType === 'elders' ? 'Elders-Sisters' :
+            reportType === 'overseership' ? 'Overseership' : 'Priestship');
+        
+        // Set column widths
+        ws['!cols'] = [
+          { wch: 5 },   // NR
+          { wch: 15 },  // Name
+          { wch: 15 },  // Surname
+          { wch: 20 },  // Role
+          { wch: 12 },  // ID
+          { wch: 8 },   // Street #
+          { wch: 25 },  // Street
+          { wch: 15 },  // Congregation
+          { wch: 8 },   // Adults
+          { wch: 8 },   // Youth
+          { wch: 8 },   // Children
+          { wch: 10 },  // Total souls
+          { wch: 8 },   // Active-A
+          { wch: 8 },   // Active-B
+          { wch: 8 },   // Active-C
+          { wch: 8 },   // Semi-A
+          { wch: 8 },   // Semi-B
+          { wch: 8 },   // Semi-C
+          { wch: 8 },   // Inactive-A
+          { wch: 8 },   // Inactive-B
+          { wch: 8 },   // Inactive-C
+          { wch: 8 },   // Estranged-A
+          { wch: 8 },   // Estranged-B
+          { wch: 8 },   // Estranged-C
+          { wch: 13 }, { wch: 13 }, { wch: 13 }
+        ];
+        
+        const fileName = `Officer_Census_${reportType === 'prophets' ? 'Four_Fold_Officers_and_Sisters' : reportType === 'elders' ? 'Elders_Sisters' : reportType === 'overseership' ? 'Overseership' : 'Priestship'}_${new Date().toISOString().split('T')[0]}.xlsx`;
+        window.XLSX.writeFile(wb, fileName);
+      } catch (err) {
+        alert(`Export failed: ${err.message}`);
+        console.error('Excel export error:', err);
+      }
+    }
+
+    function printOfficerCensusReport() {
+      const table = document.getElementById('officer-census-table');
+      if (!officerCensusHasData || !table || !table.querySelector('tbody') || table.querySelector('tbody').children.length === 0) {
+        alert('No data to print. Please load a report first.');
+        return;
+      }
+      
+      const printWindow = window.open('', '', 'width=1200,height=800');
+      if (!printWindow) {
+        alert('The print window was blocked. Allow pop-ups and try again.');
+        return;
+      }
+      printWindow.document.write('<html><head><title>Census Report</title>');
+      printWindow.document.write('<style>');
+      printWindow.document.write('table { border-collapse: collapse; width: 100%; font-size: 11px; }');
+      printWindow.document.write('th, td { border: 1px solid #999; padding: 4px; text-align: left; }');
+      printWindow.document.write('th { background-color: #f0f0f0; font-weight: bold; }');
+      printWindow.document.write('tfoot tr { font-weight: bold; background-color: #f9f9f9; }');
+      if (congregationCensusData) {
+        printWindow.document.write('@page { size: landscape; margin: 8mm; }');
+        printWindow.document.write('table { font-family: Arial, sans-serif; table-layout: fixed; }');
+        printWindow.document.write('.section th { text-align: left; font-weight: bold; font-size: 9px; border: 1px solid black; }');
+        printWindow.document.write('.header th { text-align: center; font-size: 7px; padding: 2px; }');
+        printWindow.document.write('.data td { font-size: 8px; padding: 2px; overflow-wrap: anywhere; }');
+        printWindow.document.write('.total th { font-weight: bold; font-size: 8px; padding: 2px; }');
+      }
+      printWindow.document.write('</style></head><body>');
+      if (congregationCensusData) {
+        printWindow.document.write('<p id="census-context"></p><p style="font-size:8px">Onbevestig: attendance details may change status.</p>');
+      } else {
+        printWindow.document.write('<h2>Census Report</h2><p id="census-context"></p><p>Unconfirmed: attendance details may change status. Dash: direct allocations unavailable.</p>');
+      }
+      printWindow.document.write(table.outerHTML);
+      printWindow.document.write('</body></html>');
+      printWindow.document.close();
+      printWindow.document.getElementById('census-context').textContent = officerCensusContext;
+      printWindow.print();
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       updateCurrentDate();
       checkAuth();
     });
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js')
