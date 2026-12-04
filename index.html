@@ -7582,7 +7582,7 @@
       const sisterStatus = document.getElementById('edit-sister-status');
       const hasSister = Boolean(m.sister_id_number || m.sister_name);
       const sisterInactive = m.sister_is_deceased || m.sister_is_active === false;
-      sisterStatus.textContent = hasSister && sisterInactive ? 'Sister is deceased or archived and is not included in Total Souls.' : '';
+      sisterStatus.textContent = '';
       const linkedChildren = cachedMembers.filter(child =>
         child.is_active && String(child.family_main_id || '') === String(m.member_id)
       );
@@ -13887,7 +13887,9 @@
           ? `Priestship: ${priestSelect.selectedOptions[0].textContent}`
           : reportType === 'congregation' ? `Congregation: ${congregationSelect.selectedOptions[0].textContent}`
             : reportSelect.selectedOptions[0].textContent;
-        officerCensusContext = `${reportName} | ${data[0].period_start} to ${data[0].period_end}`;
+        const scope = reportType === 'prophets' && data.every(row => !row.allocation_unavailable)
+          ? ' | Officer households, not officer allocations' : '';
+        officerCensusContext = `${reportName} | ${data[0].period_start} to ${data[0].period_end}${scope}`;
         statusEl.textContent = `${officerCensusContext} | Showing ${data.length} rows.`;
       } catch (err) {
         if (request !== officerCensusRequest) return;
