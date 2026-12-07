@@ -6408,7 +6408,10 @@
           body: { action: 'list', overseership_id: overseershipId }
         });
         if (error) throw error;
-        const members = data?.members || [];
+        const members = (data?.members || []).map(m => ({
+          ...m,
+          full_name: `${m.first_name || ''} ${m.surname || ''}`.trim()
+        }));
         if (!members.length) {
           status.textContent = 'No active Elders, Priests, Underdeacons, Overseers, Prophets, or Evangelists with valid email addresses were found in this Overseership. Confirm that the manage-elder-access Edge Function is up to date.';
           return;
@@ -6562,7 +6565,7 @@
 
     async function fetchTenantMembers(congregationIds, activeOnly = false) {
       const members = [];
-      const memberColumns = 'member_id,first_name,surname,role_group,is_active,is_deceased,congregation_id,family_main_id,is_family,initials,overseership_id,spouse_id,family_members_count,full_name';
+      const memberColumns = 'member_id,congregation_id,family_main_id,is_active,is_deceased,is_family,family_type,family_souls_count,sister_is_deceased,sister_is_active,role_group,first_name,initials,surname';
       for (let offset = 0; offset < congregationIds.length; offset += 3) {
         const groups = await Promise.all(congregationIds.slice(offset, offset + 3).map(async congregationId => {
           const rows = [];
@@ -6601,7 +6604,7 @@
       const overseershipId = getCurrentOverseershipId();
       const { data: congs, error: congregationError } = await supabaseClient
         .from('congregations')
-        .select('congregation_id,congregation_name,overseership_id,is_active')
+        .select('congregation_id,congregation_name,overseership_id')
         .eq('overseership_id', overseershipId);
       if (congregationError) throw congregationError;
       if ((congs || []).some(congregation => String(congregation.overseership_id || '') !== overseershipId)) {
