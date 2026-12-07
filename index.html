@@ -6593,11 +6593,12 @@
 
     function updateCachedOfficers(members) {
       const active = members.filter(member => member.is_active && !member.is_deceased);
-      cachedPriests = active.filter(member => member.role_group && member.role_group.includes('Priest'));
+      cachedPriests = active.filter(member => member.role_group && member.role_group.includes('Priest') && !member.role_group.includes('Sister'));
       cachedElders = active.filter(member => member.role_group && member.role_group.includes('Elder'));
       cachedOverseers = active.filter(member => member.role_group && member.role_group.includes('Overseer'));
       cachedPriestsAndUnderdeacons = active.filter(member => member.role_group &&
-        (member.role_group.includes('Priest') || member.role_group.includes('Underdeacon')));
+        (member.role_group.includes('Priest') || member.role_group.includes('Underdeacon')) &&
+        !member.role_group.includes('Sister'));
     }
 
     async function fetchDropdownData() {
@@ -10183,7 +10184,7 @@
       let attendanceRecords = [];
       if (date) {
         const { data, error } = await supabaseClient.from('attendance_records')
-          .select('member_id,family_members_count,attendees')
+          .select('member_id,attendees')
           .eq('activity_date', date)
           .eq('activity_type', activity);
         if (attendanceMemberListRequests.get(config.listId) !== requestId) return;
@@ -11020,8 +11021,8 @@
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
       const [housesResult, visitsResult] = await Promise.all([
-        supabaseClient.from('testimony_houses').select('testimony_house_id,testimony_date,congregation_id,house_number,street_name').order('testimony_date', { ascending: false }).limit(50),
-        supabaseClient.from('testimony_house_visits').select('visit_id,visit_date,testimony_house_id,member_id,visit_outcome').gte('visit_date', thirtyDaysAgoStr).order('visit_date', { ascending: false }).limit(100)
+        supabaseClient.from('testimony_houses').select('testimony_house_id,testimony_date,congregation_id,house_id,first_name,surname,name,category,contact_number,email,family_souls_count,officer_id,taken_up_member_id').order('testimony_date', { ascending: false }).limit(50),
+        supabaseClient.from('testimony_house_visits').select('visit_id,visit_date,testimony_house_id,comments').gte('visit_date', thirtyDaysAgoStr).order('visit_date', { ascending: false }).limit(100)
       ]);
       if (housesResult.error || visitsResult.error) {
         const error = housesResult.error || visitsResult.error;
@@ -11904,13 +11905,11 @@
       const noButton = document.getElementById('prophetic-previous-office-no');
       const member = currentPropheticMember;
       checkbox.checked = member?.prophetic_previously_in_office === true;
-      checkbox.disabled = !member || isApostle || member.prophetic_previously_in_office === undefined;
-      noButton.hidden = !member || isApostle || member.prophetic_previously_in_office !== null;
+      checkbox.disabled = !member || isApostle;
+      noButton.hidden = !member || isApostle;
       status.textContent = !member ? 'Select a prophetic family.'
-        : member.prophetic_previously_in_office === undefined
-          ? 'Previous-office status is unavailable. Apply supabase-prophetic-previous-office.sql and refresh.'
-          : member.prophetic_previously_in_office === null ? 'Not yet recorded.'
-          : member.prophetic_previously_in_office ? 'Previously in the Office.' : 'Not previously in the Office.';
+        : member.prophetic_previously_in_office === undefined || member.prophetic_previously_in_office === null ? 'Not yet recorded.'
+        : member.prophetic_previously_in_office ? 'Previously in the Office.' : 'Not previously in the Office.';
     }
 
     function markPropheticNotPreviouslyInOffice() {
@@ -11933,12 +11932,19 @@
           .eq('member_id', memberId)
           .eq('congregation_id', member.congregation_id)
           .eq('assigned_priest_id', member.assigned_priest_id)
-          .select('member_id,prophetic_previously_in_office');
-        if (error) throw error;
+          .select('member_id');
+        if (error) {
+          if (error.message.includes('prophetic_previously_in_office') || error.message.includes('column')) {
+            console.warn('prophetic_previously_in_office column not available:', error);
+            document.getElementById('prophetic-previous-office-status').textContent = 'Feature not yet available. Contact administrator.';
+            return;
+          }
+          throw error;
+        }
         if (!data?.length) throw new Error('The family was not updated. Refresh and verify your access.');
-        member.prophetic_previously_in_office = data[0].prophetic_previously_in_office;
+        member.prophetic_previously_in_office = value;
         const cachedMember = cachedMembers.find(item => String(item.member_id) === memberId);
-        if (cachedMember) cachedMember.prophetic_previously_in_office = data[0].prophetic_previously_in_office;
+        if (cachedMember) cachedMember.prophetic_previously_in_office = value;
         renderPropheticFamilySummary();
       } catch (error) {
         console.error('Could not update previous-office status:', error);
@@ -11977,7 +11983,7 @@
           const batch = ids.slice(offset, offset + 100);
           for (let page = 0; ; page += 1000) {
             const { data, error } = await supabaseClient.from('prophetic_family_visits')
-              .select('*').in('family_member_id', batch).order('visit_id').range(page, page + 999);
+              .select('visit_id,visit_date,family_member_id,recorded_by,notes').in('family_member_id', batch).order('visit_id').range(page, page + 999);
             if (error) throw error;
             if (!data) throw new Error('No visit data was returned.');
             visits.push(...data);
@@ -12090,7 +12096,7 @@
           String(member.member_id) !== String(currentPropheticMember.member_id)) return;
       const requestId = ++propheticVisitHistoryRequestId;
       body.innerHTML = '<tr><td colspan="4" style="text-align:center;">Loading visit history…</td></tr>';
-      const { data, error } = await supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,visit_outcome,member_id')
+      const { data, error } = await supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,recorded_by,notes')
         .eq('family_member_id', member.member_id)
         .order('visit_date', { ascending: false }).limit(50);
       if (requestId !== propheticVisitHistoryRequestId ||
@@ -12264,7 +12270,7 @@
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
-      const { data, error } = await supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,member_id,record_type,title,description')
+      const { data, error } = await supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,record_type,source_type,source_member_id,visitor_name,visitor_surname,visitor_contact,summary')
         .gte('event_date', thirtyDaysAgoStr)
         .order('event_date', { ascending: false }).limit(100);
       if (error) {
@@ -12381,7 +12387,7 @@
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
-      const { data, error } = await supabaseClient.from('tithes').select('tithe_id,tithe_date,member_id,congregation_id,tithe_amount,receipt_number')
+      const { data, error } = await supabaseClient.from('tithes').select('tithe_id,tithe_date,congregation_id,amount,allocation_type,allocated_priest_id')
         .in('congregation_id', congregationIds)
         .gte('tithe_date', thirtyDaysAgoStr)
         .order('tithe_date', { ascending: false }).limit(100);
@@ -12412,6 +12418,7 @@
       const officerRoles = ['Priest', 'Underdeacon', 'Elder', 'Overseer', 'Prophet', 'Evangelist'];
       const eligible = cachedMembers.filter(member => member.is_active && !member.is_deceased &&
         officerRoles.some(office => String(member.role_group || '').includes(office)) &&
+        !String(member.role_group || '').includes('Sister') &&
         (!congregationId || officerServesCongregation(member, congregationId))
       );
       select.innerHTML = `<option value="">${eligible.length ? '-- Select Officer --' : '-- No officers available --'}</option>` + eligible.map(person =>
@@ -12469,7 +12476,7 @@
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
-      const { data, error } = await supabaseClient.from('hospital_visits').select('visit_id,visit_date,member_id,hospital_name,reason_for_visit,is_discharged,discharge_date')
+      const { data, error } = await supabaseClient.from('hospital_visits').select('visit_date,date_visited,hospital_name,patient_first_name,patient_name,patient_surname,patient_last_name,admission_date,date_admitted,discharge_date,archived_at,is_archived,archived,town_city,status,officer_member_id,officer,hospital_visit_id,id,admission_group_id')
         .gte('visit_date', thirtyDaysAgoStr)
         .order('visit_date', { ascending: false }).limit(100);
       if (error) {
@@ -12847,7 +12854,7 @@
       const rows = [];
       let expectedCount = null;
       for (let offset = 0; ;) {
-        const { data, error, count } = await supabaseClient.from('tithes').select('*', { count: 'exact' })
+        const { data, error, count } = await supabaseClient.from('tithes').select('tithe_id,tithe_date,congregation_id,amount,allocation_type,allocated_priest_id', { count: 'exact' })
           .in('congregation_id', congregationIds).not('allocation_type', 'is', null)
           .gte('tithe_date', start).lte('tithe_date', end)
           .order('tithe_id').range(offset, offset + 999);
@@ -12971,17 +12978,17 @@
             .then(data => ({ data, error: null }), error => ({ data: null, error }))
           : Promise.resolve({ data: [], error: null });
         const testimonyQuery = tenantCongregationIdList.length
-          ? supabaseClient.from('testimony_houses').select('*').in('congregation_id', tenantCongregationIdList)
+          ? supabaseClient.from('testimony_houses').select('testimony_house_id,house_id,congregation_id,first_name,surname,name,category').in('congregation_id', tenantCongregationIdList)
           : Promise.resolve({ data: [], error: null });
         const [attendanceResult, testimonyResult, testimonyVisitsResult, titheResult, propheticResult, dreamVisionResult, sundaySchoolResult, supervisorShepherdResult] = await Promise.all([
           fetchAttendanceHistoryPages('attendance_records', '*', 'attendance_id', null, { start, end })
             .then(data => ({ data, error: null }), error => ({ data: null, error })),
           testimonyQuery,
-          supabaseClient.from('testimony_house_visits').select('*').gte('visit_date', start).lte('visit_date', end),
+          supabaseClient.from('testimony_house_visits').select('visit_id,visit_date,testimony_house_id,comments').gte('visit_date', start).lte('visit_date', end),
           titheQuery,
-          supabaseClient.from('prophetic_family_visits').select('*')
+          supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,recorded_by,notes')
             .gte('visit_date', start).lte('visit_date', end),
-          supabaseClient.from('prophetic_dream_vision_records').select('*')
+          supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,record_type,source_type,source_member_id,visitor_contact,summary')
             .gte('event_date', start).lte('event_date', end),
           sundaySchoolAllowed ? sundaySchoolReportRequest(start, end) : Promise.resolve(null),
           supervisorReport
@@ -13141,10 +13148,10 @@
         const scopeIds = new Set(scope.map(member => String(member.member_id)));
         document.getElementById('priest-report-title').textContent = `My Responsibility Report – ${formatOfficerName(priest)}`;
         const [attendanceResult, titheResult, visitResult, dreamResult, sundaySchoolResult, shepherdResult] = await Promise.all([
-          supabaseClient.from('attendance_records').select('record_id,activity_date,member_id,attendance_status').gte('activity_date', start).lte('activity_date', end),
-          supabaseClient.from('tithes').select('tithe_id,tithe_date,member_id,tithe_amount').gte('tithe_date', start).lte('tithe_date', end),
-          supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,visit_outcome').gte('visit_date', start).lte('visit_date', end),
-          supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,member_id,record_type,title').gte('event_date', start).lte('event_date', end),
+          supabaseClient.from('attendance_records').select('record_id,activity_date,attendance_status').gte('activity_date', start).lte('activity_date', end),
+          supabaseClient.from('tithes').select('tithe_id,tithe_date,amount,allocation_type,congregation_id').gte('tithe_date', start).lte('tithe_date', end),
+          supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,recorded_by,notes').gte('visit_date', start).lte('visit_date', end),
+          supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,record_type,source_type,summary').gte('event_date', start).lte('event_date', end),
           sundaySchoolAllowed ? sundaySchoolReportRequest(start, end) : Promise.resolve(null),
           shepherdReportRequest(start, end)
         ]);
@@ -13305,10 +13312,11 @@
         const congregationIds = reportCongregations.map(congregation => congregation.congregation_id);
         const [housesResult, visitsResult] = await Promise.all([
           congregationIds.length
-            ? supabaseClient.from('testimony_houses').select('*').in('congregation_id', congregationIds)
+            ? supabaseClient.from('testimony_houses').select('testimony_house_id,house_id,congregation_id,first_name,surname,name,category,testimony_date,family_souls_count')
+              .in('congregation_id', congregationIds)
             : Promise.resolve({ data: [], error: null }),
           congregationIds.length
-            ? supabaseClient.from('testimony_house_visits').select('*')
+            ? supabaseClient.from('testimony_house_visits').select('visit_id,visit_date,testimony_house_id,comments,congregation_id')
               .in('congregation_id', congregationIds)
               .gte('visit_date', start).lte('visit_date', end)
             : Promise.resolve({ data: [], error: null })
