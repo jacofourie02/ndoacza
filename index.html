@@ -6562,12 +6562,13 @@
 
     async function fetchTenantMembers(congregationIds, activeOnly = false) {
       const members = [];
+      const memberColumns = 'member_id,first_name,surname,role_group,is_active,is_deceased,congregation_id,family_main_id,is_family,initials,overseership_id,spouse_id,family_members_count,full_name';
       for (let offset = 0; offset < congregationIds.length; offset += 3) {
         const groups = await Promise.all(congregationIds.slice(offset, offset + 3).map(async congregationId => {
           const rows = [];
           let expectedCount = null;
           while (true) {
-            let query = supabaseClient.from('members').select('*', { count: 'exact' })
+            let query = supabaseClient.from('members').select(memberColumns, { count: 'exact' })
               .eq('congregation_id', congregationId);
             if (activeOnly) query = query.eq('is_active', true);
             const { data, error, count } = await query.order('member_id').range(rows.length, rows.length + 999);
@@ -6600,7 +6601,7 @@
       const overseershipId = getCurrentOverseershipId();
       const { data: congs, error: congregationError } = await supabaseClient
         .from('congregations')
-        .select('*')
+        .select('congregation_id,congregation_name,overseership_id,is_active')
         .eq('overseership_id', overseershipId);
       if (congregationError) throw congregationError;
       if ((congs || []).some(congregation => String(congregation.overseership_id || '') !== overseershipId)) {
@@ -10122,15 +10123,6 @@
         role: member.role_group || 'Member',
         name: formatAttendanceMemberName(member)
       }];
-      if (member.family_type === 'family_unit' &&
-          member.sister_is_active !== false && !member.sister_is_deceased) {
-        people.push({
-          key: `spouse:${member.member_id}`,
-          member_id: null,
-          role: 'Sister',
-          name: ['Sister', member.sister_name || '(name not recorded)', member.surname].filter(Boolean).join(' ')
-        });
-      }
       members.filter(child => child.is_active && !child.is_deceased &&
         String(child.family_main_id || '') === String(member.member_id) &&
         String(child.congregation_id) === String(member.congregation_id)
@@ -11021,9 +11013,12 @@
 
     async function loadTestimonyRecords() {
       const body = document.getElementById('testimony-table-body');
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
       const [housesResult, visitsResult] = await Promise.all([
-        supabaseClient.from('testimony_houses').select('*').order('testimony_date', { ascending: false }),
-        supabaseClient.from('testimony_house_visits').select('*').order('visit_date', { ascending: false })
+        supabaseClient.from('testimony_houses').select('testimony_house_id,testimony_date,congregation_id,house_number,street_name').order('testimony_date', { ascending: false }).limit(50),
+        supabaseClient.from('testimony_house_visits').select('visit_id,visit_date,testimony_house_id,member_id,visit_outcome').gte('visit_date', thirtyDaysAgoStr).order('visit_date', { ascending: false }).limit(100)
       ]);
       if (housesResult.error || visitsResult.error) {
         const error = housesResult.error || visitsResult.error;
@@ -11250,6 +11245,11 @@
       );
     }
 
+    function isVacantShepherdPriest(priestId, priests = shepherdPriests) {
+      const priest = priests.find(item => String(item.member_id) === String(priestId));
+      return String(priest?.priest_name || '').trim().toLowerCase().startsWith('vacant ');
+    }
+
     function canRecordElderShepherdVisit() {
       return isSystemAdmin || (isShepherdSupervisor() && ['Elder', 'Elder Sister'].includes(currentUserRoleGroup));
     }
@@ -11375,14 +11375,24 @@
         return;
       }
       list.innerHTML = `<table class="attendance-table"><thead><tr>${canRecord ? '<th class="attendance-select-cell">Select</th>' : ''}<th>Priest</th><th>Home Congregation</th></tr></thead><tbody>` +
-        priests.map(priest => `<tr>${canRecord ? `<td class="attendance-select-cell"><input type="radio" name="shepherd-elder-priest" value="${escapeHospitalHtml(priest.member_id)}" aria-label="Select ${escapeHospitalHtml(priest.priest_name)}" onchange="selectElderShepherdPriest(this.value)"></td>` : ''}<td>${escapeHospitalHtml(priest.priest_name)}</td><td>${escapeHospitalHtml(priest.congregation_name)}</td></tr>`).join('') +
+        priests.map(priest => {
+          const vacant = isVacantShepherdPriest(priest.member_id, elderShepherdPriests);
+          const selection = canRecord
+            ? vacant
+              ? '<td class="attendance-select-cell"><span class="muted-note">Vacant post</span></td>'
+              : `<td class="attendance-select-cell"><input type="radio" name="shepherd-elder-priest" value="${escapeHospitalHtml(priest.member_id)}" aria-label="Select ${escapeHospitalHtml(priest.priest_name)}" onchange="selectElderShepherdPriest(this.value)"></td>`
+            : '';
+          return `<tr>${selection}<td>${escapeHospitalHtml(priest.priest_name)}</td><td>${escapeHospitalHtml(priest.congregation_name)}</td></tr>`;
+        }).join('') +
         '</tbody></table>';
     }
 
     function selectElderShepherdPriest(priestId) {
       const congregationId = document.getElementById('shepherd-elder-congregation').value;
       const valid = canRecordElderShepherdVisit() && !elderShepherdSaving && elderShepherdPriests.some(priest =>
-        String(priest.member_id) === priestId && shepherdPriestServesCongregation(priest, congregationId, elderShepherdAssignments)
+        String(priest.member_id) === priestId &&
+        !isVacantShepherdPriest(priest.member_id, elderShepherdPriests) &&
+        shepherdPriestServesCongregation(priest, congregationId, elderShepherdAssignments)
       );
       document.getElementById('shepherd-elder-target').value = valid ? priestId : '';
       document.getElementById('shepherd-elder-save').disabled = !valid;
@@ -11402,6 +11412,7 @@
       const date = dateInput.value;
       const valid = elderShepherdPriests.some(priest =>
         String(priest.member_id) === target.value &&
+        !isVacantShepherdPriest(priest.member_id, elderShepherdPriests) &&
         shepherdPriestServesCongregation(priest, congregation.value, elderShepherdAssignments)
       );
       if (!valid || !date || (isSystemAdmin && !elderSelect.value)) {
@@ -11441,8 +11452,11 @@
     }
 
     function shepherdTargetLabel(target) {
+      if (target.target_kind === 'member' && /^[^:]+: /.test(target.target_name)) {
+        return target.target_name;
+      }
       const prefix = target.target_kind === 'family' ? 'Family of'
-        : target.target_kind === 'spouse' ? 'Spouse' : 'Member';
+        : 'Member';
       return `${prefix}: ${target.target_name}`;
     }
 
@@ -11456,7 +11470,7 @@
       const congregation = shepherdCongregationName();
       const supervisor = isShepherdSupervisor();
       const targets = shepherdTargets.map((target, index) => ({ target, index }))
-        .filter(item => congregation === '' || item.target.congregation_name === congregation);
+        .filter(item => (congregation === '' || item.target.congregation_name === congregation) && item.target.target_kind !== 'spouse');
       document.getElementById('shepherd-target').value = '';
       document.getElementById('shepherd-save').disabled = true;
       const list = document.getElementById(supervisor ? 'shepherd-allocation-body' : 'shepherd-member-list');
@@ -11476,7 +11490,10 @@
       const index = Number(value);
       const target = value !== '' && Number.isInteger(index) ? shepherdTargets[index] : null;
       const congregation = shepherdCongregationName();
-      const valid = target && (congregation === '' || target.congregation_name === congregation);
+      const selectedVacantPriest = isSystemAdmin &&
+        isVacantShepherdPriest(document.getElementById('shepherd-priest').value);
+      const valid = target && !selectedVacantPriest &&
+        (congregation === '' || target.congregation_name === congregation);
       document.getElementById('shepherd-target').value = valid ? value : '';
       document.getElementById('shepherd-save').disabled = !valid || isShepherdSupervisor() || shepherdSaving;
     }
@@ -11576,8 +11593,15 @@
       const body = document.getElementById('shepherd-history');
       const button = document.getElementById('shepherd-save');
       const supervisor = isShepherdSupervisor();
+      const priestId = (isSystemAdmin || supervisor) ? document.getElementById('shepherd-priest').value : '';
+      const selectedVacantPriest = (isSystemAdmin || supervisor) &&
+        isVacantShepherdPriest(priestId);
       const congregation = document.getElementById('shepherd-congregation');
       const previousCongregation = congregation.value;
+      document.getElementById('shepherd-visit-form').hidden = supervisor || selectedVacantPriest;
+      document.getElementById('shepherd-admin-note').textContent = selectedVacantPriest
+        ? 'Vacant Priest posts can be selected to review allocations but cannot record visits.'
+        : 'Visits saved here are real records for the selected Priest, not temporary test data.';
       shepherdTargets = [];
       selector.value = '';
       if (!isSystemAdmin && !supervisor) congregation.disabled = true;
@@ -11588,7 +11612,6 @@
       setTodayIfEmpty('shepherd-visit-date');
       if (supervisor) document.getElementById('shepherd-allocation-body').innerHTML =
         '<p class="muted-note">Loading allocations...</p>';
-      const priestId = (isSystemAdmin || supervisor) ? document.getElementById('shepherd-priest').value : '';
       if ((isSystemAdmin || supervisor) && (!priestId || !shepherdCongregationName())) {
         document.getElementById('shepherd-member-list').innerHTML = '<p class="muted-note">Select a Priest to view allocations.</p>';
         body.innerHTML = '<tr><td colspan="3">Select a Priest to view visit history.</td></tr>';
@@ -11687,6 +11710,10 @@
       if (shepherdSaving) return;
       if (isShepherdSupervisor()) {
         setModuleStatus('shepherd-status', 'Shepherd visits are read-only for your role.', 'error');
+        return;
+      }
+      if (isSystemAdmin && isVacantShepherdPriest(document.getElementById('shepherd-priest').value)) {
+        setModuleStatus('shepherd-status', 'Visits cannot be recorded for a vacant Priest post.', 'error');
         return;
       }
       const selector = document.getElementById('shepherd-target');
@@ -12060,9 +12087,9 @@
           String(member.member_id) !== String(currentPropheticMember.member_id)) return;
       const requestId = ++propheticVisitHistoryRequestId;
       body.innerHTML = '<tr><td colspan="4" style="text-align:center;">Loading visit history…</td></tr>';
-      const { data, error } = await supabaseClient.from('prophetic_family_visits').select('*')
+      const { data, error } = await supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,visit_outcome,member_id')
         .eq('family_member_id', member.member_id)
-        .order('visit_date', { ascending: false });
+        .order('visit_date', { ascending: false }).limit(50);
       if (requestId !== propheticVisitHistoryRequestId ||
           !currentPropheticMember ||
           String(currentPropheticMember.member_id) !== String(member.member_id) ||
@@ -12231,8 +12258,12 @@
     async function loadPropheticDreamVisionRecords(recordSaved = false) {
       const body = document.getElementById('prophetic-records-body');
       if (!body) return;
-      const { data, error } = await supabaseClient.from('prophetic_dream_vision_records').select('*')
-        .order('event_date', { ascending: false });
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
+      const { data, error } = await supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,member_id,record_type,title,description')
+        .gte('event_date', thirtyDaysAgoStr)
+        .order('event_date', { ascending: false }).limit(100);
       if (error) {
         body.textContent = `Could not load records: ${error.message}`;
         setModuleStatus('prophetic-dream-status', `${recordSaved ? 'Record saved, but the list could not be refreshed' : 'Could not load dream / vision records'}: ${error.message}`, 'error');
@@ -12344,9 +12375,13 @@
         body.innerHTML = '<tr><td colspan="6" style="text-align:center;">No tenant-assigned tithe records yet.</td></tr>';
         return;
       }
-      const { data, error } = await supabaseClient.from('tithes').select('*')
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
+      const { data, error } = await supabaseClient.from('tithes').select('tithe_id,tithe_date,member_id,congregation_id,tithe_amount,receipt_number')
         .in('congregation_id', congregationIds)
-        .order('tithe_date', { ascending: false });
+        .gte('tithe_date', thirtyDaysAgoStr)
+        .order('tithe_date', { ascending: false }).limit(100);
       if (error) {
         body.innerHTML = `<tr><td colspan="5" style="text-align:center;">${escapeHospitalHtml(error.message)}</td></tr>`;
         setModuleStatus('tithes-status', error.message, 'error');
@@ -12428,8 +12463,12 @@
     async function loadHospitalVisits() {
       const activeBody = document.getElementById('hospital-table-body');
       const archiveBody = document.getElementById('hospital-archive-body');
-      const { data, error } = await supabaseClient.from('hospital_visits').select('*')
-        .order('visit_date', { ascending: false });
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split('T')[0];
+      const { data, error } = await supabaseClient.from('hospital_visits').select('visit_id,visit_date,member_id,hospital_name,reason_for_visit,is_discharged,discharge_date')
+        .gte('visit_date', thirtyDaysAgoStr)
+        .order('visit_date', { ascending: false }).limit(100);
       if (error) {
         activeBody.innerHTML = `<p class="muted-note" role="alert">${escapeHospitalHtml(error.message)}</p>`;
         archiveBody.innerHTML = `<p class="muted-note" role="alert">${escapeHospitalHtml(error.message)}</p>`;
@@ -13099,10 +13138,10 @@
         const scopeIds = new Set(scope.map(member => String(member.member_id)));
         document.getElementById('priest-report-title').textContent = `My Responsibility Report – ${formatOfficerName(priest)}`;
         const [attendanceResult, titheResult, visitResult, dreamResult, sundaySchoolResult, shepherdResult] = await Promise.all([
-          supabaseClient.from('attendance_records').select('*').gte('activity_date', start).lte('activity_date', end),
-          supabaseClient.from('tithes').select('*').gte('tithe_date', start).lte('tithe_date', end),
-          supabaseClient.from('prophetic_family_visits').select('*').gte('visit_date', start).lte('visit_date', end),
-          supabaseClient.from('prophetic_dream_vision_records').select('*').gte('event_date', start).lte('event_date', end),
+          supabaseClient.from('attendance_records').select('record_id,activity_date,member_id,attendance_status').gte('activity_date', start).lte('activity_date', end),
+          supabaseClient.from('tithes').select('tithe_id,tithe_date,member_id,tithe_amount').gte('tithe_date', start).lte('tithe_date', end),
+          supabaseClient.from('prophetic_family_visits').select('visit_id,visit_date,family_member_id,visit_outcome').gte('visit_date', start).lte('visit_date', end),
+          supabaseClient.from('prophetic_dream_vision_records').select('record_id,event_date,member_id,record_type,title').gte('event_date', start).lte('event_date', end),
           sundaySchoolAllowed ? sundaySchoolReportRequest(start, end) : Promise.resolve(null),
           shepherdReportRequest(start, end)
         ]);
