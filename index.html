@@ -577,13 +577,13 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 14px;
-      align-items: end;
+      align-items: start;
     }
 
-    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; height: 100%; }
     #shepherd-priest-group[hidden], #shepherd-visit-form[hidden], #shepherd-elder-select-group[hidden],
     #shepherd-elder-date-group[hidden], #report-last-month[hidden] { display: none; }
-    .form-group label { font-size: 0.75rem; font-weight: 600; color: var(--dash-text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .form-group label { font-size: 0.75rem; font-weight: 600; color: var(--dash-text-muted); text-transform: uppercase; letter-spacing: 0.3px; min-height: 18px; }
     .initial-congregation-group { grid-column: 1 / -1; align-items: flex-start; }
     .initial-congregation-group select { width: min(100%, 480px); }
     .initial-congregation-group .muted-note { max-width: 600px; }
@@ -2050,8 +2050,10 @@
                   <label for="prophetic-source-type">Office</label>
                   <select id="prophetic-source-type" onchange="onPropheticSourceTypeChange()" required>
                     <option value="">-- Select Office --</option>
+                    <option value="Child">Child</option>
                     <option value="Brother">Brother</option>
                     <option value="Sister">Sister</option>
+                    <option value="Underdeacon">Underdeacon</option>
                     <option value="Priest">Priest</option>
                     <option value="Elder">Elder</option>
                     <option value="Visitor">Visitor</option>
@@ -6599,7 +6601,7 @@
 
     async function fetchTenantMembers(congregationIds, activeOnly = false) {
       const members = [];
-      const memberColumns = 'member_id,congregation_id,family_main_id,is_active,is_deceased,is_family,family_type,family_souls_count,sister_is_deceased,sister_is_active,sister_name,sister_contact_number,sister_email,sister_id_number,sister_dob,role_group,first_name,initials,surname,id_number,assigned_overseer_id,assigned_elder_id,assigned_priest_id';
+      const memberColumns = 'member_id,congregation_id,family_main_id,is_active,is_deceased,is_family,family_type,family_souls_count,sister_is_deceased,sister_is_active,sister_name,sister_contact_number,sister_email,sister_id_number,sister_dob,role_group,first_name,initials,surname,id_number,contact_number,email,address,assigned_overseer_id,assigned_elder_id,assigned_priest_id';
       for (let offset = 0; offset < congregationIds.length; offset += 3) {
         const groups = await Promise.all(congregationIds.slice(offset, offset + 3).map(async congregationId => {
           const rows = [];
@@ -10185,14 +10187,27 @@
         role: member.role_group || 'Member',
         name: formatAttendanceMemberName(member)
       }];
-      members.filter(child => child.is_active && !child.is_deceased &&
+      
+      // Add sister/wife if she exists and is active
+      if (member.sister_name && member.sister_is_active && !member.sister_is_deceased) {
+        people.push({
+          key: `sister:${member.member_id}`,
+          member_id: String(member.member_id),
+          role: 'Wife',
+          name: `Sister ${member.surname}`
+        });
+      }
+      
+      // Add children in the same family
+      const children = members.filter(child => child.is_active && !child.is_deceased &&
         String(child.family_main_id || '') === String(member.member_id) &&
         String(child.congregation_id) === String(member.congregation_id)
-      ).forEach(child => people.push({
+      );
+      children.forEach((child, childIndex) => people.push({
         key: `member:${child.member_id}`,
         member_id: String(child.member_id),
         role: child.role_group || 'Member',
-        name: formatAttendanceMemberName(child)
+        name: `Child ${childIndex + 1} ${member.surname}`
       }));
       return people;
     }
@@ -10234,9 +10249,17 @@
       }
       const activity = document.getElementById(config.activityId).value;
       const officerId = document.getElementById(config.officerId).value;
-      const eligible = cachedMembers.filter(member => member.is_active && !member.is_deceased &&
+      const primaryEligible = cachedMembers.filter(member => member.is_active && !member.is_deceased &&
         String(member.congregation_id) === String(congregationId) &&
         (!officerId || String(member.assigned_priest_id || '') === officerId)
+      );
+      const primaryIds = new Set(primaryEligible.map(m => String(m.member_id)));
+      const eligible = primaryEligible.concat(
+        cachedMembers.filter(member => member.is_active && !member.is_deceased &&
+          String(member.congregation_id) === String(congregationId) &&
+          officerId && member.family_main_id && primaryIds.has(String(member.family_main_id)) &&
+          !primaryIds.has(String(member.member_id))
+        )
       );
       let recorded = new Map();
       let attendanceRecords = [];
@@ -10301,21 +10324,29 @@
         const alreadyRecorded = Boolean(existing);
         const family = isFamilyMember(member);
         const memberName = formatAttendanceMemberName(member);
-        const people = family ? getAttendanceFamilyPeople(member, cachedMembers) : [];
+        const people = getAttendanceFamilyPeople(member, cachedMembers);
+        const isMultiMemberFamily = people.length > 1;
         const selectedKeys = new Set(Array.isArray(existing?.attendees) ? existing.attendees.map(person => person.key) : []);
-        const familyDetails = family ? `<details class="attendance-family-details"><summary>${escapeHospitalHtml(memberName)}${alreadyRecorded ? ' <span class="muted-note">— recorded</span>' : ''}</summary>
+        
+        let memberDisplay;
+        if (isMultiMemberFamily) {
+          memberDisplay = `<details class="attendance-family-details"><summary>${escapeHospitalHtml(memberName)}${alreadyRecorded ? ' <span class="muted-note">— recorded</span>' : ''}</summary>
           ${alreadyRecorded && !Array.isArray(existing.attendees) ? '<p class="muted-note">Individual attendees were not recorded for this entry.</p>' : ''}
           ${people.map(person => {
             const selected = selectedKeys.has(person.key);
             const unavailable = !alreadyRecorded && recordedPeople.has(person.key);
             return `<label class="checklist-item"><input type="checkbox" class="attendance-person" value="${escapeHospitalHtml(encodeOperationalRecord(person))}" onchange="updateAttendanceFamilySelection(this, false)" ${selected ? 'checked' : ''} ${alreadyRecorded || unavailable ? 'disabled' : ''}> ${escapeHospitalHtml(person.name)}${unavailable ? ' <span class="muted-note">— already recorded separately</span>' : ''}</label>`;
-          }).join('')}</details>` : escapeHospitalHtml(memberName) + (alreadyRecorded ? ' <span class="muted-note">— recorded</span>' : '');
+          }).join('')}</details>`;
+        } else {
+          memberDisplay = `${escapeHospitalHtml(memberName)}${alreadyRecorded ? ' <span class="muted-note">— recorded</span>' : ''}`;
+        }
+        
         const unavailable = !family && recordedPeople.has(`member:${member.member_id}`);
         const disabled = alreadyRecorded || unavailable || (family && people.every(person => recordedPeople.has(person.key)));
         return `<tr class="${family ? 'attendance-family-row' : ''}">
-          <td class="attendance-select-cell"><input type="checkbox" class="attendance-member" value="${escapeHospitalHtml(member.member_id)}" aria-label="Mark attendance for ${escapeHospitalHtml(memberName)}" ${family ? 'onchange="updateAttendanceFamilySelection(this, true)"' : ''} ${alreadyRecorded || unavailable ? 'checked' : ''} ${disabled ? 'disabled' : ''}></td>
-          <td>${familyDetails}${unavailable && !alreadyRecorded ? ' <span class="muted-note">— already recorded with family</span>' : ''}</td>
-          <td class="attendance-count-cell">${family ? `Attending <span class="attendance-family-count">${existing ? escapeHospitalHtml(existing.family_members_count) : '0'}</span>` : '—'}</td>
+          <td class="attendance-select-cell"><input type="checkbox" class="attendance-member" value="${escapeHospitalHtml(member.member_id)}" aria-label="Mark attendance for ${escapeHospitalHtml(memberName)}" ${isMultiMemberFamily ? 'onchange="updateAttendanceFamilySelection(this, true)"' : ''} ${alreadyRecorded || unavailable ? 'checked' : ''} ${disabled ? 'disabled' : ''}></td>
+          <td>${memberDisplay}${unavailable && !alreadyRecorded ? ' <span class="muted-note">— already recorded with family</span>' : ''}</td>
+          <td class="attendance-count-cell">${isMultiMemberFamily ? `Attending <span class="attendance-family-count">${existing ? escapeHospitalHtml(existing.family_members_count) : '0'}</span>` : '—'}</td>
         </tr>`;
       }).join('');
       list.innerHTML = `<table class="attendance-table">
@@ -11519,7 +11550,16 @@
       }
       const prefix = target.target_kind === 'family' ? 'Family of'
         : 'Member';
-      return `${prefix}: ${target.target_name}`;
+      let label = `${prefix}: ${target.target_name}`;
+      
+      if (target.target_kind === 'family') {
+        const roleGroup = target.role_group || (cachedMembers.find(m => String(m.member_id) === String(target.member_id))?.role_group);
+        if (roleGroup) {
+          const displayRole = displayRoleGroup(roleGroup);
+          label = `${prefix} : ${displayRole} ${target.target_name}`;
+        }
+      }
+      return label;
     }
 
     function shepherdCongregationName() {
