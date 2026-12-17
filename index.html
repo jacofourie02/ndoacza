@@ -11869,6 +11869,13 @@
       return isOldVacant;
     }
 
+    function isVacantSeniorCitizenPriest(priestId, priests = shepherdPriests) {
+      const priest = priests.find(item => String(item.member_id) === String(priestId));
+      const priestName = String(priest?.priest_name || '').trim().toLowerCase();
+      // Only Vacant Senior Citizen Priest posts allow Elder visit recording
+      return priestName.startsWith('vacant ') && priestName.includes('senior citizen');
+    }
+
     function canRecordElderShepherdVisit() {
       const congregationId = getCurrentCongregation();
       const hasActivePriest = cachedMembers.some(member =>
@@ -12135,12 +12142,13 @@
       const index = Number(value);
       const target = value !== '' && Number.isInteger(index) ? shepherdTargets[index] : null;
       const congregation = shepherdCongregationName();
-      const selectedVacantPriest = isSystemAdmin &&
-        isVacantShepherdPriest(document.getElementById('shepherd-priest').value);
-      const valid = target && !selectedVacantPriest &&
+      const priestEl = document.getElementById('shepherd-priest');
+      const selectedVacantSeniorCitizenPriest = (isSystemAdmin || isShepherdSupervisor()) &&
+        isVacantSeniorCitizenPriest(priestEl.value);
+      const valid = target && !selectedVacantSeniorCitizenPriest &&
         (congregation === '' || target.congregation_name === congregation);
       document.getElementById('shepherd-target').value = valid ? value : '';
-      document.getElementById('shepherd-save').disabled = !valid || isShepherdSupervisor() || shepherdSaving;
+      document.getElementById('shepherd-save').disabled = !valid || shepherdSaving;
     }
 
     async function openShepherdModule() {
@@ -12240,12 +12248,12 @@
       const supervisor = isShepherdSupervisor();
       const priestId = (isSystemAdmin || supervisor) ? document.getElementById('shepherd-priest').value : '';
       const selectedVacantPriest = (isSystemAdmin || supervisor) &&
-        isVacantShepherdPriest(priestId);
+        isVacantSeniorCitizenPriest(priestId);
       const congregation = document.getElementById('shepherd-congregation');
       const previousCongregation = congregation.value;
-      document.getElementById('shepherd-visit-form').hidden = supervisor || selectedVacantPriest;
+      document.getElementById('shepherd-visit-form').hidden = supervisor && !selectedVacantPriest;
       document.getElementById('shepherd-admin-note').textContent = selectedVacantPriest
-        ? 'Vacant Priest posts can be selected to review allocations but cannot record visits.'
+        ? 'Vacant Senior Citizen Priest posts allow Elder visit recording for allocated members.'
         : 'Visits saved here are real records for the selected Priest, not temporary test data.';
       shepherdTargets = [];
       selector.value = '';
@@ -12275,7 +12283,7 @@
         shepherdTargets = results[0].value;
         console.log('Initial query result count:', shepherdTargets.length, 'isSystemAdmin:', isSystemAdmin, 'selectedVacantPriest:', selectedVacantPriest, 'priestId:', priestId);
         // Trigger fallback for BOTH vacant priests AND any priest with no data (broader fallback)
-        if (!shepherdTargets.length && isSystemAdmin && priestId) {
+        if (!shepherdTargets.length && priestId && (isSystemAdmin || supervisor)) {
           try {
             console.log('Fallback query triggered. selectedVacantPriest:', selectedVacantPriest, 'priestId:', priestId);
             const congregationId = document.getElementById('shepherd-congregation').value;
@@ -12319,6 +12327,46 @@
                 console.log('Fallback produced', shepherdTargets.length, 'targets');
               } else {
                 console.log('Query returned no data or error:', vacantMembers.error || 'No data');
+                // Second fallback: try unallocated members in this congregation (no assigned_priest_id)
+                try {
+                  console.log('Second fallback: querying unallocated members in congregation:', congregationId);
+                  const unallocatedMembers = await supabaseClient
+                    .from('members')
+                    .select('member_id, first_name, surname, role_group, congregation_id, is_family', { count: 'exact' })
+                    .eq('congregation_id', congregationId)
+                    .is('assigned_priest_id', null)
+                    .neq('is_deceased', true)
+                    .neq('is_family', true);
+                  console.log('Unallocated members query result:', unallocatedMembers);
+                  console.log('Unallocated members returned:', unallocatedMembers.data?.length);
+                  if (!unallocatedMembers.error && unallocatedMembers.data && unallocatedMembers.data.length > 0) {
+                    console.log('Found', unallocatedMembers.data.length, 'unallocated members for congregation');
+                    const sortedMembers = unallocatedMembers.data.sort((a, b) => {
+                      const surnameCompare = (a.surname || '').localeCompare(b.surname || '');
+                      if (surnameCompare !== 0) return surnameCompare;
+                      return (a.first_name || '').localeCompare(b.first_name || '');
+                    });
+                    shepherdTargets = sortedMembers.map(member => {
+                      let rolePrefix = member.role_group;
+                      const roleAbbrev = rolePrefix.startsWith('Sister') ? 'Sr' : rolePrefix.startsWith('Brother') ? 'Br' : 
+                                         rolePrefix.startsWith('Elder') ? 'El' : rolePrefix.startsWith('Underdeacon') ? 'Ud' : 'Mb';
+                      const displayName = `${rolePrefix} (${roleAbbrev}): ${member.first_name} ${member.surname}`;
+                      return {
+                        member_id: member.member_id,
+                        target_name: displayName,
+                        target_kind: 'member',
+                        congregation_name: congregationInfo.congregation_name,
+                        role_group: member.role_group,
+                        is_family: member.is_family
+                      };
+                    });
+                    console.log('Second fallback produced', shepherdTargets.length, 'targets');
+                  } else {
+                    console.log('Unallocated members query returned no data or error:', unallocatedMembers.error || 'No data');
+                  }
+                } catch (secondFallbackError) {
+                  console.error('Second fallback query for unallocated members failed:', secondFallbackError);
+                }
               }
             } else {
               console.log('Congregation info not found');
@@ -12407,7 +12455,11 @@
     async function saveShepherdVisit(event) {
       event.preventDefault();
       if (shepherdSaving) return;
-      if (isShepherdSupervisor()) {
+      const supervisor = isShepherdSupervisor();
+      const priestEl = document.getElementById('shepherd-priest');
+      const selectedVacantSeniorCitizenPriest = (isSystemAdmin || supervisor) &&
+        isVacantSeniorCitizenPriest(priestEl.value);
+      if (supervisor && !selectedVacantSeniorCitizenPriest) {
         setModuleStatus('shepherd-status', 'Shepherd visits are read-only for your role.', 'error');
         return;
       }
