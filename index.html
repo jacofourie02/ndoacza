@@ -621,6 +621,21 @@
       background-color: var(--dash-card-bg); padding: 24px; border-radius: 14px; width: 90%; max-width: 650px;
       max-height: 90vh; overflow-y: auto; border-top: 4px solid var(--dash-primary); box-shadow: 0 8px 24px rgba(0,0,0,0.2);
     }
+    .view-profile-card {
+      border: 1px solid var(--dash-border);
+      border-radius: 10px;
+      padding: 16px;
+      background: #fbfcfd;
+      margin: 12px 0;
+    }
+    .view-profile-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--dash-border);
+      font-size: 0.875rem;
+    }
+    .view-profile-row:last-child { border-bottom: none; }
     .csv-import-report {
       margin-top: 12px; padding: 14px; border: 1px solid var(--dash-border); border-radius: 8px;
       background: var(--dash-card-bg);
@@ -945,7 +960,7 @@
     @media print { body.apostle-print { page: apostle-report; } }
     body.view-only form.form-grid,
     body.view-only table .btn,
-    body.view-only #admin-dummy-data-card,
+
     body.view-only #account-invitations-nav,
     body.view-only .dash-card:has(> #add-member-form) { display: none !important; }
   </style>
@@ -1022,6 +1037,20 @@
   </div>
 
   <div id="app-container" style="display: none;">
+
+  <!-- CONFIDENTIALITY WARNING MODAL -->
+  <div id="confidentiality-modal" class="modal" style="display:none;">
+    <div class="modal-content" style="max-width:560px;">
+      <h3 style="margin-top:0;color:var(--dash-primary);">Confidentiality Warning</h3>
+      <div style="background:#fde7e9;border:1px solid var(--danger);border-radius:8px;padding:16px;margin:16px 0;">
+        <p style="margin:0 0 8px;font-weight:600;">Authorized access only.</p>
+        <p style="margin:0;">All member data within this system is private and protected under POPIA. Do not share, screenshot, or distribute personal information outside of authorized church ministry duties.</p>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="acceptConfidentiality()">I Accept</button>
+      </div>
+    </div>
+  </div>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Main navigation">
         <div class="brand">
@@ -1274,14 +1303,22 @@
           </div>
         </div>
 
-        <!-- TENANT-BOUND TEST DATA TOOL -->
-        <div class="dash-card" id="admin-dummy-data-card" style="border-left: 5px solid var(--dash-primary); background: #f0f7ff;">
+        <!-- PRIEST STATS CARD -->
+        <div class="dash-card" id="priest-stats-card" style="border-left: 5px solid var(--dash-primary); background: #f0f7ff;" hidden>
           <h3 style="margin-top: 0; margin-bottom: 6px; font-size: 1.05rem; color: var(--dash-primary);">
-            Multi-Tenant Test Data
+            My Ministry Stats
           </h3>
-          <p class="muted-note" style="margin-bottom: 12px;">For overseerships 10142–10145 only. This can be run once per overseership and creates five test congregations, an overseer, elder, priest, underdeacon, and five members. The database enforces the one-time limit.</p>
-          <button type="button" id="generate-tenant-test-data" onclick="generateTenantTestData()" class="btn btn-primary">Create Test Structure for My Overseership</button>
-          <p id="dummy-data-message" style="margin-top: 10px; font-weight: 600; font-size: 0.85rem;"></p>
+          <div class="grid-stats" style="gap: 16px;">
+            <div class="kpi-card">
+              <h3 class="kpi-title">Total Souls</h3>
+              <p class="kpi-value" id="priest-total-souls">0</p>
+            </div>
+            <div class="kpi-card">
+              <h3 class="kpi-title">Total Families</h3>
+              <p class="kpi-value" id="priest-total-families">0</p>
+            </div>
+          </div>
+          <p id="priest-stats-message" class="muted-note" style="margin-top: 10px; font-size: 0.85rem;"></p>
         </div>
 
         <div class="dash-card">
@@ -2357,9 +2394,34 @@
             <button type="button" id="priest-allocation-refresh" class="btn btn-secondary" onclick="loadPriestAllocationCandidates()">Refresh</button>
           </div>
           <p id="priest-allocation-status" role="status" aria-live="polite"></p>
+          
+          <!-- Bulk Allocation Controls -->
+          <div id="bulk-allocation-controls" style="display:none; margin-bottom:16px; padding:12px; background:#f9f9f9; border-radius:4px; border:1px solid #e1e1e1;">
+            <div style="display:grid; grid-template-columns:auto 1fr 1fr 1fr auto; gap:12px; align-items:center;">
+              <label style="display:flex; align-items:center; gap:6px; font-weight:600;">
+                <input type="checkbox" id="bulk-select-all" onchange="toggleAllBulkSelections()" title="Select/Deselect all">
+                <span style="font-size:0.85rem;">Select All</span>
+              </label>
+              <div>
+                <label style="display:block; font-size:0.75rem; text-transform:uppercase; color:#605e5c; margin-bottom:4px;">Target Congregation</label>
+                <select id="bulk-target-congregation" onchange="onBulkCongregationChange()" style="width:100%; padding:6px;">
+                  <option value="">-- Select Congregation --</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block; font-size:0.75rem; text-transform:uppercase; color:#605e5c; margin-bottom:4px;">Target Officer</label>
+                <select id="bulk-target-officer" style="width:100%; padding:6px;">
+                  <option value="">-- Select Officer --</option>
+                </select>
+              </div>
+              <button type="button" id="bulk-allocate-button" class="btn btn-primary" onclick="performBulkAllocation()" disabled style="white-space:nowrap; align-self:flex-end;">Allocate Selected</button>
+            </div>
+            <p id="bulk-allocation-message" style="margin:8px 0 0; font-size:0.85rem; color:#605e5c;"></p>
+          </div>
+          
           <div class="table-container">
             <table>
-              <thead><tr><th id="priest-allocation-overseership-heading" hidden>Overseership</th><th>Congregation</th><th>Member</th><th>Role</th><th>Linked children</th><th>Action</th></tr></thead>
+              <thead><tr><th id="bulk-select-column" style="display:none; width:40px;"><input type="checkbox" id="bulk-select-all-header" onchange="toggleAllBulkSelections()" title="Select/Deselect all"></th><th id="priest-allocation-overseership-heading" hidden>Overseership</th><th>Congregation</th><th>Member</th><th>Role</th><th>Linked children</th><th>Action</th></tr></thead>
               <tbody id="priest-allocation-body"></tbody>
             </table>
           </div>
@@ -2382,6 +2444,10 @@
               </select>
               <select id="officer-census-priest" aria-label="Select Priest" onchange="loadOfficerCensusReport()" hidden></select>
               <select id="officer-census-congregation" aria-label="Select congregation" onchange="loadOfficerCensusReport()" hidden></select>
+              <div class="form-group" style="display:flex;align-items:center;gap:6px;margin:0;">
+                <label for="officer-census-date" style="font-size:0.75rem;margin:0;text-transform:uppercase;letter-spacing:0.5px;">Census Date:</label>
+                <input type="date" id="officer-census-date" onchange="loadOfficerCensusReport()" style="padding:4px 6px;font-size:0.85rem;">
+              </div>
               <button type="button" class="btn btn-secondary" onclick="loadOfficerCensusReport()">Refresh</button>
               <button type="button" class="btn btn-secondary" onclick="downloadOfficerCensusExcel()">Export to Excel</button>
               <button type="button" class="btn btn-secondary" onclick="printOfficerCensusReport()">Print / Save PDF</button>
@@ -2743,6 +2809,22 @@
       </form>
     </div>
 
+  </div>
+
+  <!-- VIEW MEMBER PROFILE MODAL -->
+  <div id="view-member-modal" class="modal">
+    <div class="modal-content">
+      <h3 style="margin-top: 0; color:var(--dash-primary);">Member Profile</h3>
+      <p id="view-member-status" role="status" aria-live="polite"></p>
+      <input type="hidden" id="view-member-id">
+      <div id="view-member-content" style="grid-column:1/-1;">
+        <p class="muted-note">Loading profile...</p>
+      </div>
+      <div style="grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px;">
+        <button type="button" onclick="closeViewMemberModal()" class="btn btn-secondary">Close</button>
+        <button type="button" onclick="editMemberFromView()" class="btn btn-secondary">Edit</button>
+      </div>
+    </div>
   </div>
 
   <!-- MOVE MEMBER / ARCHIVE MODAL -->
@@ -3369,7 +3451,13 @@
           await initDashboard();
           initializeReportLayout();
           loginWrapper.style.display = 'none';
-          appContainer.style.display = 'block';
+
+          // Show confidentiality warning every 8th login
+          if (checkConfidentialityWarning()) {
+            document.getElementById('confidentiality-modal').style.display = 'flex';
+          } else {
+            appContainer.style.display = 'block';
+          }
           resetIdleTimer();
           if (!isApostle) subscribeToMemberChanges();
           const requestedView = new URLSearchParams(window.location.search).get('view');
@@ -3437,6 +3525,25 @@
 
     function getAuthActionType() {
       return authActionType;
+    }
+
+    // Confidentiality warning - shown every 8th login
+    let confidentialityLoginCount = 0;
+    function checkConfidentialityWarning() {
+      try {
+        const stored = localStorage.getItem('church_cms_confidentiality_count');
+        confidentialityLoginCount = stored ? parseInt(stored, 10) + 1 : 1;
+        localStorage.setItem('church_cms_confidentiality_count', String(confidentialityLoginCount));
+      } catch (e) {
+        confidentialityLoginCount = 1;
+      }
+      // Show warning every 8th login
+      return confidentialityLoginCount % 8 === 0;
+    }
+
+    function acceptConfidentiality() {
+      document.getElementById('confidentiality-modal').style.display = 'none';
+      document.getElementById('app-container').style.display = 'block';
     }
 
     function setAuthPanel(mode) {
@@ -4320,38 +4427,6 @@
       return generalCongregation ? String(generalCongregation.congregation_id) : '';
     }
 
-    async function generateTenantTestData() {
-      const msg = document.getElementById('dummy-data-message');
-      const button = document.getElementById('generate-tenant-test-data');
-      button.disabled = true;
-      msg.style.color = 'var(--dash-primary)';
-      msg.textContent = 'Checking your test-data access...';
-      try {
-        const overseershipId = getCurrentOverseershipId();
-        if (currentUserProfile.role !== 'admin' || !['10142', '10143', '10144', '10145'].includes(overseershipId)) {
-          throw new Error('Test structure generation is only enabled for tenant admins in overseerships 10142–10145.');
-        }
-
-        msg.textContent = `Creating the one-time test structure for overseership ${overseershipId}...`;
-        const { data, error } = await supabaseClient.rpc('seed_multi_tenant_test_data');
-        if (error) throw error;
-        if (!data || String(data.overseership_id) !== overseershipId) {
-          throw new Error('The database returned an unexpected tenant when creating test data.');
-        }
-        msg.style.color = 'var(--success)';
-        msg.textContent = `Created ${data.congregations} congregations, ${data.officers} officers, and ${data.members} members for overseership ${overseershipId}.`;
-        button.hidden = true;
-        await fetchDropdownData();
-        await loadDashboardData();
-      } catch (err) {
-        console.error('Error creating tenant test data:', err);
-        msg.style.color = 'var(--danger)';
-        msg.textContent = err.message || 'Failed to create tenant test data.';
-      } finally {
-        if (!button.hidden) button.disabled = false;
-      }
-    }
-
     function switchView(viewId) {
       if (isSundaySchoolOnlyPriest() && !['view-sunday-school', 'view-reporting', 'view-priest-allocation', 'view-my-information', 'view-shepherd'].includes(viewId)) {
         alert('Sunday School Priests can access Sunday School, Shepherd, its reporting, member allocation and My Information.');
@@ -4418,7 +4493,10 @@
         loadTestimonyRecords();
       }
       if (viewId === 'view-sunday-school') setupSundaySchool();
-      if (viewId === 'view-priest-allocation') loadPriestAllocationCandidates();
+      if (viewId === 'view-priest-allocation') {
+        loadPriestAllocationCandidates();
+        populateBulkCongregationDropdown();
+      }
       if (viewId === 'view-my-information') loadMyInformation();
       if (viewId === 'view-apostleship') openApostleDashboard();
       if (viewId === 'view-testimony') setupTestimonyModule();
@@ -4622,6 +4700,33 @@
     }
 
     let priestAllocationBusy = false;
+    let bulkAllocationCandidates = [];
+    let bulkAllocationSelectedIds = new Set();
+
+    async function populateBulkCongregationDropdown() {
+      const congregationSelect = document.getElementById('bulk-target-congregation');
+      congregationSelect.replaceChildren();
+      
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '-- Select Congregation --';
+      congregationSelect.appendChild(placeholder);
+      
+      try {
+        const congregations = currentUserIsPriest 
+          ? tenantCongregationsList.filter(c => myTenantCongregations.has(c.id))
+          : tenantCongregationsList;
+        
+        for (const cong of congregations) {
+          const option = document.createElement('option');
+          option.value = cong.id;
+          option.textContent = cong.congregation_name;
+          congregationSelect.appendChild(option);
+        }
+      } catch (error) {
+        console.error('Error populating congregation dropdown:', error);
+      }
+    }
 
     async function fetchPriestAllocationPages(rpcName, args) {
       const rows = [];
@@ -4671,8 +4776,35 @@
         } else {
           candidates = await fetchPriestAllocationPages('list_officer_unallocated_members_with_initials');
         }
+        bulkAllocationCandidates = candidates;
+        bulkAllocationSelectedIds.clear();
+        document.getElementById('bulk-select-all').checked = false;
+        document.getElementById('bulk-select-all-header').checked = false;
+        document.getElementById('bulk-allocation-controls').style.display = candidates.length > 0 ? 'block' : 'none';
+        document.getElementById('bulk-select-column').style.display = candidates.length > 0 ? 'table-cell' : 'none';
+        
         for (const candidate of candidates) {
           const row = document.createElement('tr');
+          
+          // Add checkbox column
+          const checkboxCell = document.createElement('td');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'bulk-candidate-checkbox';
+          checkbox.dataset.memberId = candidate.member_id;
+          checkbox.onchange = () => {
+            if (checkbox.checked) {
+              bulkAllocationSelectedIds.add(candidate.member_id);
+            } else {
+              bulkAllocationSelectedIds.delete(candidate.member_id);
+            }
+            updateSelectAllCheckbox();
+            updateBulkAllocationUI();
+          };
+          checkboxCell.appendChild(checkbox);
+          checkboxCell.style.display = 'table-cell';
+          row.appendChild(checkboxCell);
+          
           const fields = [
             candidate.congregation_name,
             `${candidate.first_name || candidate.initials || ''} ${candidate.surname || ''}`.trim(),
@@ -4723,6 +4855,138 @@
       } finally {
         priestAllocationBusy = false;
         refresh.disabled = false;
+      }
+    }
+
+    function updateSelectAllCheckbox() {
+      const checkboxes = document.querySelectorAll('.bulk-candidate-checkbox');
+      const selectAllCheckbox = document.getElementById('bulk-select-all-header');
+      selectAllCheckbox.checked = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
+      updateBulkAllocationUI();
+    }
+
+    function updateBulkAllocationUI() {
+      const allocateBtn = document.getElementById('bulk-allocate-button');
+      const selectionCount = bulkAllocationSelectedIds.size;
+      allocateBtn.disabled = selectionCount === 0;
+      allocateBtn.textContent = selectionCount > 0 
+        ? `Allocate ${selectionCount} selected` 
+        : 'Allocate Selected';
+    }
+
+    function toggleAllBulkSelections() {
+      const selectAllCheckbox = document.getElementById('bulk-select-all-header');
+      const checkboxes = document.querySelectorAll('.bulk-candidate-checkbox');
+      checkboxes.forEach(cb => {
+        cb.checked = selectAllCheckbox.checked;
+        const memberId = cb.dataset.memberId;
+        if (selectAllCheckbox.checked) {
+          bulkAllocationSelectedIds.add(memberId);
+        } else {
+          bulkAllocationSelectedIds.delete(memberId);
+        }
+      });
+      updateBulkAllocationUI();
+    }
+
+    async function onBulkCongregationChange() {
+      const congregationSelect = document.getElementById('bulk-target-congregation');
+      const officerSelect = document.getElementById('bulk-target-officer');
+      const selectedCongId = congregationSelect.value;
+      
+      officerSelect.disabled = !selectedCongId;
+      officerSelect.replaceChildren();
+      
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = selectedCongId ? '-- Select Officer --' : '-- Select Congregation First --';
+      officerSelect.appendChild(placeholder);
+      
+      if (!selectedCongId) return;
+      
+      try {
+        const officers = await fetchPriestAllocationPages('list_officer_allocation_priests', {
+          overseership_id: selectedCongId
+        });
+        for (const officer of officers) {
+          const option = document.createElement('option');
+          option.value = officer.member_id;
+          option.textContent = `${displayRoleGroup(officer.role_group)} ${officer.first_name} ${officer.surname}`;
+          officerSelect.appendChild(option);
+        }
+      } catch (error) {
+        console.error('Error loading officers:', error);
+        officerSelect.disabled = true;
+      }
+    }
+
+    async function performBulkAllocation() {
+      if (bulkAllocationSelectedIds.size === 0) {
+        alert('No members selected for allocation.');
+        return;
+      }
+      
+      const congregationSelect = document.getElementById('bulk-target-congregation');
+      const officerSelect = document.getElementById('bulk-target-officer');
+      const msgArea = document.getElementById('bulk-allocation-message');
+      
+      if (!congregationSelect.value) {
+        alert('Please select a target congregation.');
+        return;
+      }
+      
+      if (!officerSelect.value) {
+        alert('Please select a target officer.');
+        return;
+      }
+      
+      const allocateBtn = document.getElementById('bulk-allocate-button');
+      const refresh = document.getElementById('priest-allocation-refresh');
+      const body = document.getElementById('priest-allocation-body');
+      
+      allocateBtn.disabled = true;
+      refresh.disabled = true;
+      body.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      msgArea.innerHTML = '<div style="color: #0066cc;">Processing allocations...</div>';
+      
+      const selectedList = Array.from(bulkAllocationSelectedIds);
+      const targetOfficerId = officerSelect.value;
+      const results = { success: 0, failed: 0 };
+      
+      try {
+        for (const memberId of selectedList) {
+          try {
+            const { error } = await supabaseClient.rpc('claim_officer_unallocated_member', {
+              target_id: memberId,
+              target_priest_id: targetOfficerId
+            });
+            if (error) throw error;
+            results.success++;
+          } catch (error) {
+            results.failed++;
+            console.error(`Failed to allocate member ${memberId}:`, error);
+          }
+        }
+        
+        let message = `<div style="color: green;">✓ Successfully allocated ${results.success} member(s)</div>`;
+        if (results.failed > 0) {
+          message += `<div style="color: #ff6600; margin-top: 8px;">⚠ Failed to allocate ${results.failed} member(s)</div>`;
+        }
+        msgArea.innerHTML = message;
+        
+        bulkAllocationSelectedIds.clear();
+        document.getElementById('bulk-select-all-header').checked = false;
+        updateBulkAllocationUI();
+        
+        await loadDashboardData();
+        setTimeout(() => loadPriestAllocationCandidates(), 1500);
+      } catch (error) {
+        msgArea.innerHTML = `<div style="color: red;">✗ Error: ${error.message}</div>`;
+        console.error('Bulk allocation error:', error);
+      } finally {
+        allocateBtn.disabled = false;
+        refresh.disabled = false;
+        body.querySelectorAll('button').forEach(button => { button.disabled = false; });
       }
     }
 
@@ -5996,7 +6260,10 @@
               <td>${escapeHospitalHtml(overseership.overseer_name || '—')}</td>
               <td>${congregationList}</td>
               <td>${totalSouls}</td>
-              <td><button type="button" class="btn btn-danger" ${isUnused ? '' : 'disabled'} title="${escapeHospitalHtml(deleteTitle)}" data-overseership-id="${escapeHospitalHtml(id)}" onclick="deleteUnusedOverseership(this.dataset.overseershipId)">Delete</button></td>
+              <td>
+              <button type="button" class="btn btn-danger" ${isUnused ? '' : 'disabled'} title="${escapeHospitalHtml(deleteTitle)}" data-overseership-id="${escapeHospitalHtml(id)}" onclick="deleteUnusedOverseership(this.dataset.overseershipId)">Delete</button>
+              <button type="button" class="btn btn-danger" ${!isUnused ? '' : 'disabled'} title="${isUnused ? 'No records to delete.' : 'Delete this Overseership and ALL its records (congregations, members, officers, etc.).'}" data-overseership-id="${escapeHospitalHtml(id)}" onclick="deleteOverseershipCascade(this.dataset.overseershipId)">Delete All Records</button>
+            </td>
             </tr>`;
           }).join('')
           : '<tr><td colspan="6" style="text-align:center;">No Overseerships were found.</td></tr>';
@@ -6321,6 +6588,31 @@
         if (error) throw error;
         await loadOverseershipManagement();
         status.textContent = `Overseership ${overseershipId} was deleted. No associated data was removed.`;
+      } catch (error) {
+        status.textContent = `Could not delete Overseership ${overseershipId}: ${error.message || 'Unexpected error.'}`;
+      }
+    }
+
+    async function deleteOverseershipCascade(overseershipId) {
+      if (!isSystemAdmin || !overseershipId) {
+        throw new Error('System Admin access is required to delete an Overseership with all its records.');
+      }
+      const confirmation = window.prompt(
+        `WARNING: This permanently deletes Overseership ${overseershipId} and ALL records under it,\n` +
+        `including all congregations, members, officers, attendance, tithes, and related data.\n` +
+        `This cannot be undone. Type ${overseershipId} to continue.`
+      );
+      if (confirmation !== overseershipId) return;
+
+      const status = document.getElementById('overseership-management-status');
+      status.textContent = `Deleting Overseership ${overseershipId} and all its records...`;
+      try {
+        const { error } = await supabaseClient.rpc('system_admin_delete_overseership_cascade', {
+          target_overseership_id: overseershipId
+        });
+        if (error) throw error;
+        await loadOverseershipManagement();
+        status.textContent = `Overseership ${overseershipId} and ALL its records were deleted.`;
       } catch (error) {
         status.textContent = `Could not delete Overseership ${overseershipId}: ${error.message || 'Unexpected error.'}`;
       }
@@ -6765,7 +7057,12 @@
         const select = document.getElementById(id);
         if (!select) return;
         const selectedValue = select.value;
-        const eligible = officers.filter(isEligible);
+        const eligible = officers.filter(isEligible)
+          .sort((left, right) => {
+            const leftName = formatOfficerName(left).toLowerCase();
+            const rightName = formatOfficerName(right).toLowerCase();
+            return leftName.localeCompare(rightName, undefined, { sensitivity: 'base' });
+          });
         const placeholder = id.endsWith('-assigned-overseer')
           ? '-- Select Overseer --'
           : id.endsWith('-assigned-priest') && isYouthRole
@@ -7333,6 +7630,113 @@
         String(familyHead.assigned_priest_id || '') === priestId);
     }
 
+    function getLoggedInOfficerRecord() {
+      const email = String(currentUser?.email || '').trim().toLowerCase();
+      if (!email) return null;
+      return cachedMembers.find(person =>
+        String(person.email || '').trim().toLowerCase() === email
+      ) || null;
+    }
+
+    function getOfficerResponsibilityScope() {
+      if (isAdministrator() || isTenantAdministrator()) return null;
+      const officer = getLoggedInOfficerRecord();
+      if (!officer) return null;
+      const officerId = String(officer.member_id);
+      const officerRole = String(officer.role_group || '');
+      const officerCongregation = String(officer.congregation_id || '');
+
+      const isPriestOrUnderdeacon = (officerRole.includes('Priest') || officerRole.includes('Underdeacon'))
+        && !officerRole.includes('Sister');
+      const isElder = officerRole.includes('Elder');
+      const isOverseer = officerRole.includes('Overseer');
+
+      // Build the set of member IDs this officer is responsible for
+      const responsibleMemberIds = new Set([officerId]);
+
+      // Direct assignments: members assigned to this officer as priest/underdeacon/elder/overseer
+      cachedMembers.forEach(member => {
+        const memberId = String(member.member_id);
+        if (memberId === officerId) return;
+
+        const assignedPriest = String(member.assigned_priest_id || '');
+        const assignedElder = String(member.assigned_elder_id || '');
+        const assignedOverseer = String(member.assigned_overseer_id || '');
+
+        if (isPriestOrUnderdeacon && assignedPriest === officerId) {
+          responsibleMemberIds.add(memberId);
+        }
+        if (isElder && assignedElder === officerId) {
+          responsibleMemberIds.add(memberId);
+        }
+        if (isOverseer && assignedOverseer === officerId) {
+          responsibleMemberIds.add(memberId);
+        }
+      });
+
+      // For Elders: include members assigned to their Priests/Underdeacons
+      if (isElder) {
+        const lowerOfficerIds = new Set([...responsibleMemberIds].filter(id =>
+          String(cachedMembers.find(m => String(m.member_id) === id)?.role_group || '').includes('Priest') ||
+          String(cachedMembers.find(m => String(m.member_id) === id)?.role_group || '').includes('Underdeacon')
+        ));
+        cachedMembers.forEach(member => {
+          const memberId = String(member.member_id);
+          if (memberId === officerId) return;
+          const assignedPriest = String(member.assigned_priest_id || '');
+          if (lowerOfficerIds.has(assignedPriest)) {
+            responsibleMemberIds.add(memberId);
+          }
+        });
+      }
+
+      // For Overseers: include members assigned to their Elders (and transitively to Priests/Underdeacons)
+      if (isOverseer) {
+        let changed = true;
+        while (changed) {
+          changed = false;
+          const currentIds = [...responsibleMemberIds];
+          cachedMembers.forEach(member => {
+            const memberId = String(member.member_id);
+            if (responsibleMemberIds.has(memberId)) return;
+            const assignedElder = String(member.assigned_elder_id || '');
+            const assignedPriest = String(member.assigned_priest_id || '');
+            if (currentIds.includes(assignedElder) || currentIds.includes(assignedPriest)) {
+              responsibleMemberIds.add(memberId);
+              changed = true;
+            }
+          });
+        }
+      }
+
+      // Include family members (linked children) of responsible members
+      let changed = true;
+      while (changed) {
+        changed = false;
+        const currentIds = [...responsibleMemberIds];
+        cachedMembers.forEach(member => {
+          const memberId = String(member.member_id);
+          const familyMainId = String(member.family_main_id || '');
+          if (!responsibleMemberIds.has(memberId) && familyMainId && currentIds.includes(familyMainId)) {
+            responsibleMemberIds.add(memberId);
+            changed = true;
+          }
+        });
+      }
+
+      // Build the set of congregation IDs this officer serves
+      const responsibleCongregationIds = new Set();
+      cachedMembers.forEach(member => {
+        if (responsibleMemberIds.has(String(member.member_id))) {
+          responsibleCongregationIds.add(String(member.congregation_id || ''));
+        }
+      });
+      // Also include the officer's own congregation
+      if (officerCongregation) responsibleCongregationIds.add(officerCongregation);
+
+      return { memberIds: responsibleMemberIds, congregationIds: responsibleCongregationIds };
+    }
+
     function renderMemberTable(members) {
       const tbody = document.getElementById('member-table-body');
       if (!tbody) return;
@@ -7346,21 +7750,33 @@
         String(person.email || '').trim().toLowerCase() === officerEmail &&
         ['Priest', 'Priest Sister', 'Elder', 'Elder Sister'].includes(person.role_group)
       );
-      const elderScope = getElderResponsibilityScope();
-      const html = members.map(m => {
+      const officerScope = getOfficerResponsibilityScope();
+      const sortedMembers = [...members].sort((left, right) => {
+        const leftSurname = String(left.surname || '').toLowerCase();
+        const rightSurname = String(right.surname || '').toLowerCase();
+        if (leftSurname !== rightSurname) return leftSurname.localeCompare(rightSurname, undefined, { sensitivity: 'base' });
+        const leftFirst = String(left.first_name || left.initials || '').toLowerCase();
+        const rightFirst = String(right.first_name || right.initials || '').toLowerCase();
+        return leftFirst.localeCompare(rightFirst, undefined, { sensitivity: 'base' });
+      });
+      const html = sortedMembers.map(m => {
         const cong = cachedCongregations.find(c => String(c.congregation_id) === String(m.congregation_id));
         const nameStr = `${m.first_name || m.initials || ''} ${m.surname || ''}`.trim();
         const linkedChildren = getActiveFamilyChildren(m.member_id);
         const childrenSummary = ''; // Children only shown in profile, not in list
-        const canManage = !isPriestOnly() || isPriestManagedMember(m);
+        const memberId = String(m.member_id || '');
+        const canManage = isAdministrator() || isTenantAdministrator() ||
+          (!officerScope || officerScope.memberIds.has(memberId));
         const canMoveToMain = transferOfficer && !isAdministrator() && canManage &&
-          (!elderScope || elderScope.memberIds.has(String(m.member_id))) &&
+          (!officerScope || officerScope.memberIds.has(memberId)) &&
           ['Brother', 'Sister', 'Youth', 'Child', 'Underdeacon', 'Underdeacon Sister'].includes(m.role_group) &&
           !m.family_main_id && !m.is_deceased;
         // Always show Edit button for active members if user can manage or is admin
         const showEditButton = (canManage || isAdministrator()) && !m.is_deceased;
         // Always show Archive button for active members if user can manage or is admin
         const showArchiveButton = (canManage || isAdministrator()) && !m.is_deceased;
+        // Always show View Profile button for active members if user can manage or is admin
+        const showViewButton = (canManage || isAdministrator()) && !m.is_deceased;
         return `
           <tr>
             <td><strong>${escapeHospitalHtml(displayRoleGroup(m.role_group))}</strong></td>
@@ -7372,6 +7788,7 @@
               ? '<span class="status-badge status-inactive">Deceased · excluded from souls</span>'
               : '<span class="status-badge status-active">Active</span>'}</td>
             <td>
+              ${showViewButton ? `<button class="btn btn-secondary" style="padding:4px 8px; font-size:0.75rem;" onclick="viewMemberProfile(decodeURIComponent('${encodeURIComponent(String(m.member_id))}'))">View</button>` : ''}
               ${showEditButton ? `<button class="btn btn-secondary" style="padding:4px 8px; font-size:0.75rem;" onclick="openEditModal(decodeURIComponent('${encodeURIComponent(String(m.member_id))}'))">Edit</button>` : ''}
               ${showArchiveButton ? `<button class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem;" onclick="openMoveMemberModal(decodeURIComponent('${encodeURIComponent(String(m.member_id))}'), '${escapeHospitalHtml(nameStr)}')">Archive</button>` : ''}
               ${canMoveToMain ? `<button type="button" class="btn btn-secondary" style="padding:4px 8px;font-size:0.75rem;" onclick="moveMemberToOverseershipMain(decodeURIComponent('${encodeURIComponent(String(m.member_id))}'), this)">Move to Overseership Main</button>` : ''}
@@ -7715,6 +8132,68 @@
     function closeEditModal() {
       estrangementRequest++;
       document.getElementById('edit-modal').style.display = 'none';
+    }
+
+    function viewMemberProfile(memberId) {
+      const m = cachedMembers.find(x => String(x.member_id) === String(memberId));
+      if (!m) return;
+      document.getElementById('view-member-id').value = m.member_id;
+      const cong = cachedCongregations.find(c => String(c.congregation_id) === String(m.congregation_id));
+      const linkedChildren = getActiveFamilyChildren(m.member_id);
+      const familyHead = m.family_main_id ? cachedMembers.find(c => String(c.member_id) === String(m.family_main_id)) : null;
+      const isFamilyHead = m.is_family && !m.family_main_id;
+      const sisterInfo = isFamilyHead && (m.sister_name || m.sister_id_number)
+        ? `<div class="view-profile-row"><strong>Sister's Name:</strong> ${escapeHospitalHtml(m.sister_name || '')}</div>
+           <div class="view-profile-row"><strong>Sister's Contact:</strong> ${escapeHospitalHtml(m.sister_contact_number || '')}</div>
+           <div class="view-profile-row"><strong>Sister's Email:</strong> ${escapeHospitalHtml(m.sister_email || '')}</div>
+           <div class="view-profile-row"><strong>Sister's ID Number:</strong> ${escapeHospitalHtml(m.sister_id_number || '')}</div>
+           <div class="view-profile-row"><strong>Sister's DOB:</strong> ${escapeHospitalHtml(m.sister_dob || '')}</div>` : '';
+      const childrenHtml = linkedChildren.length
+        ? `<h4 style="margin:0 0 8px;">Linked Children</h4>` +
+          linkedChildren.map(child => `
+            <div class="view-profile-row"><strong>${escapeHospitalHtml(child.role_group || 'Child')}</strong>: ${escapeHospitalHtml(child.first_name || '')} ${escapeHospitalHtml(child.surname || '')} (ID: ${escapeHospitalHtml(child.id_number || '')})</div>
+          `).join('')
+        : '<p class="muted-note">No linked children.</p>';
+      document.getElementById('view-member-content').innerHTML = `
+        <div class="view-profile-card">
+          <div class="view-profile-row"><strong>Role:</strong> ${escapeHospitalHtml(displayRoleGroup(m.role_group))}</div>
+          <div class="view-profile-row"><strong>Name:</strong> ${escapeHospitalHtml(m.first_name || '')} ${escapeHospitalHtml(m.initials || '')} ${escapeHospitalHtml(m.surname || '')}</div>
+          <div class="view-profile-row"><strong>ID / Passport:</strong> ${escapeHospitalHtml(m.id_number || '')}</div>
+          <div class="view-profile-row"><strong>Email:</strong> ${escapeHospitalHtml(m.email || '')}</div>
+          <div class="view-profile-row"><strong>Date of Birth:</strong> ${escapeHospitalHtml(m.date_of_birth || '')}</div>
+          <div class="view-profile-row"><strong>Baptism Date:</strong> ${escapeHospitalHtml(m.baptism_or_taken_up_date || '')}</div>
+          <div class="view-profile-row"><strong>Sealing Date:</strong> ${escapeHospitalHtml(m.sealing_date || '')}</div>
+          <div class="view-profile-row"><strong>Contact Number:</strong> ${escapeHospitalHtml(m.contact_number || '')}</div>
+          <div class="view-profile-row"><strong>Address:</strong> ${escapeHospitalHtml(m.address || '')}</div>
+          <div class="view-profile-row"><strong>Previous Address:</strong> ${escapeHospitalHtml(m.previous_address || '')}</div>
+          <div class="view-profile-row"><strong>Congregation:</strong> ${escapeHospitalHtml(cong ? cong.congregation_name : m.congregation_id || '')}</div>
+          <div class="view-profile-row"><strong>Responsible Officer:</strong> ${escapeHospitalHtml(getResponsibleOfficerLabel(m))}</div>
+          <div class="view-profile-row"><strong>Family Type:</strong> ${escapeHospitalHtml(m.family_type || 'single_member')}</div>
+          <div class="view-profile-row"><strong>Family Souls Count:</strong> ${escapeHospitalHtml(String(m.family_souls_count || 1))}</div>
+          <div class="view-profile-row"><strong>Burial Fund:</strong> ${escapeHospitalHtml(m.burial_fund || 'Not recorded')}</div>
+          <div class="view-profile-row"><strong>Has a Will:</strong> ${escapeHospitalHtml(m.has_will === true ? 'Yes' : m.has_will === false ? 'No' : 'Not recorded')}</div>
+          <div class="view-profile-row"><strong>Widowhood Status:</strong> ${escapeHospitalHtml(m.widowhood_status || 'Not recorded')}</div>
+          ${sisterInfo}
+          ${familyHead ? `<div class="view-profile-row"><strong>Family Head:</strong> ${escapeHospitalHtml(familyHead.first_name || '')} ${escapeHospitalHtml(familyHead.surname || '')}</div>` : ''}
+          ${isFamilyHead ? childrenHtml : ''}
+          <div class="view-profile-row"><strong>Status:</strong> ${m.is_deceased ? 'Deceased' : m.is_active ? 'Active' : 'Inactive'}</div>
+          <div class="view-profile-row"><strong>Archive Reason:</strong> ${escapeHospitalHtml(m.archive_reason || '')}</div>
+          <div class="view-profile-row"><strong>Archive Comments:</strong> ${escapeHospitalHtml(m.archive_comments || '')}</div>
+          <div class="view-profile-row"><strong>Archived At:</strong> ${escapeHospitalHtml(m.archived_at ? String(m.archived_at).slice(0, 10) : '')}</div>
+        </div>
+      `;
+      document.getElementById('view-member-status').textContent = '';
+      document.getElementById('view-member-modal').style.display = 'flex';
+    }
+
+    function closeViewMemberModal() {
+      document.getElementById('view-member-modal').style.display = 'none';
+    }
+
+    function editMemberFromView() {
+      const memberId = document.getElementById('view-member-id').value;
+      closeViewMemberModal();
+      openEditModal(memberId);
     }
 
     async function handleUpdateMember(e) {
@@ -10024,6 +10503,37 @@
         errorMessage.textContent = '';
         executeSearch();
         if (!memberDataRefreshRequested) await refreshActiveMemberViews();
+
+        // Show Priest stats card for Priests and Priest Sisters
+        const priestStatsCard = document.getElementById('priest-stats-card');
+        const isPriestOrPriestSister = currentUserRoleGroup && (
+          currentUserRoleGroup.includes('Priest')
+        );
+        if (priestStatsCard) {
+          if (isPriestOrPriestSister && !isAdministrator() && !isTenantAdministrator()) {
+            const officerScope = getOfficerResponsibilityScope();
+            const officerMemberIds = officerScope ? [...officerScope.memberIds] : [];
+            const responsibleActive = active.filter(member =>
+              officerMemberIds.has(String(member.member_id))
+            );
+            const totalSouls = getTotalSouls(responsibleActive, cachedMembers);
+            // Count families: family heads (is_family && !family_main_id) in scope, plus single members
+            const familyHeads = responsibleActive.filter(member =>
+              member.is_family && !member.family_main_id && !member.is_deceased
+            );
+            const singleMembers = responsibleActive.filter(member =>
+              !member.is_family && !member.family_main_id && !member.is_deceased
+            );
+            const totalFamilies = familyHeads.length + singleMembers.length;
+            document.getElementById('priest-total-souls').textContent = String(totalSouls);
+            document.getElementById('priest-total-families').textContent = String(totalFamilies);
+            document.getElementById('priest-stats-message').textContent =
+              'Souls and families under your responsibility (assigned members and their linked families).';
+            priestStatsCard.hidden = false;
+          } else {
+            priestStatsCard.hidden = true;
+          }
+        }
       } catch (err) {
         if (!sameSession()) return;
         cachedMembers = [];
@@ -10031,6 +10541,8 @@
         populateMemberSearchOfficerFilters([]);
         document.getElementById('stat-members').textContent = '0';
         document.getElementById('stat-congregations').textContent = '0';
+        const priestStatsCard = document.getElementById('priest-stats-card');
+        if (priestStatsCard) priestStatsCard.hidden = true;
         const errorMessage = document.getElementById('error-message');
         errorMessage.style.display = 'block';
         errorMessage.textContent = err.message || 'Could not load tenant data.';
@@ -10864,6 +11376,17 @@
     async function saveActivityAttendance(e, config) {
       e.preventDefault();
       const congregationId = document.getElementById(config.congregationId).value;
+      const hasActivePriest = cachedMembers.some(member =>
+        String(member.congregation_id) === String(congregationId) &&
+        (member.role_group === 'Priest' || member.role_group === 'Priest Sister') &&
+        member.is_active === true &&
+        member.is_placeholder !== true
+      );
+      const isElder = isShepherdSupervisor() && ['Elder', 'Elder Sister'].includes(currentUserRoleGroup);
+      if (isElder && hasActivePriest) {
+        setModuleStatus(config.statusId, 'Elder attendance recording is restricted when an active Priest exists in this congregation.', 'error');
+        return;
+      }
       const date = document.getElementById(config.dateId).value;
       const activity = document.getElementById(config.activityId).value;
       const checked = Array.from(document.querySelectorAll(`#${config.listId} .attendance-member:checked:not(:disabled)`));
@@ -11340,11 +11863,26 @@
 
     function isVacantShepherdPriest(priestId, priests = shepherdPriests) {
       const priest = priests.find(item => String(item.member_id) === String(priestId));
-      return String(priest?.priest_name || '').trim().toLowerCase().startsWith('vacant ');
+      const priestName = String(priest?.priest_name || '').trim().toLowerCase();
+      // Block old "Vacant Priest" placeholders, but allow functional "Priest (Senior Citizens)" roles
+      const isOldVacant = priestName.startsWith('vacant ') && !priestName.includes('senior citizen');
+      return isOldVacant;
     }
 
     function canRecordElderShepherdVisit() {
-      return isSystemAdmin || (isShepherdSupervisor() && ['Elder', 'Elder Sister'].includes(currentUserRoleGroup));
+      const congregationId = getCurrentCongregation();
+      const hasActivePriest = cachedMembers.some(member =>
+        String(member.congregation_id) === String(congregationId) &&
+        (member.role_group === 'Priest' || member.role_group === 'Priest Sister') &&
+        member.is_active === true &&
+        member.is_placeholder !== true
+      );
+      return isSystemAdmin || (isShepherdSupervisor() && ['Elder', 'Elder Sister'].includes(currentUserRoleGroup) && !hasActivePriest);
+    }
+
+    function getCurrentCongregation() {
+      const element = document.getElementById('shepherd-elder-congregation');
+      return element ? element.value : '';
     }
 
     async function loadElderShepherdModule() {
@@ -11580,7 +12118,12 @@
         list.innerHTML = '<p class="muted-note">No allocated families or members found for this congregation.</p>';
         return;
       }
-      const rows = targets.map(({ target, index }) => {
+      const sortedTargets = [...targets].sort(({ target: left }, { target: right }) => {
+        const leftLabel = shepherdTargetLabel(left).toLowerCase();
+        const rightLabel = shepherdTargetLabel(right).toLowerCase();
+        return leftLabel.localeCompare(rightLabel, undefined, { sensitivity: 'base' });
+      });
+      const rows = sortedTargets.map(({ target, index }) => {
         const label = shepherdTargetLabel(target);
         const selection = supervisor ? '' : `<td class="attendance-select-cell"><input type="radio" name="shepherd-visit-target" value="${index}" aria-label="Select ${escapeHospitalHtml(label)}" onchange="selectShepherdTarget(this.value)"></td>`;
         return `<tr${target.target_kind === 'family' ? ' class="attendance-family-row"' : ''}>${selection}<td>${escapeHospitalHtml(label)}</td><td>${escapeHospitalHtml(target.congregation_name)}</td></tr>`;
@@ -11730,6 +12273,60 @@
       const errors = [];
       if (results[0].status === 'fulfilled') {
         shepherdTargets = results[0].value;
+        console.log('Initial query result count:', shepherdTargets.length, 'isSystemAdmin:', isSystemAdmin, 'selectedVacantPriest:', selectedVacantPriest, 'priestId:', priestId);
+        // Trigger fallback for BOTH vacant priests AND any priest with no data (broader fallback)
+        if (!shepherdTargets.length && isSystemAdmin && priestId) {
+          try {
+            console.log('Fallback query triggered. selectedVacantPriest:', selectedVacantPriest, 'priestId:', priestId);
+            const congregationId = document.getElementById('shepherd-congregation').value;
+            const congregationInfo = cachedCongregations.find(c => String(c.congregation_id) === congregationId);
+            console.log('Looking up congregation:', congregationId, 'Found:', congregationInfo?.congregation_name);
+            if (congregationInfo) {
+              console.log('Querying members directly from database with priestId:', priestId, 'congregationId:', congregationId);
+              const vacantMembers = await supabaseClient
+                .from('members')
+                .select('member_id, first_name, surname, role_group, congregation_id, is_family', { count: 'exact' })
+                .eq('assigned_priest_id', priestId)
+                .eq('congregation_id', congregationId)
+                .neq('is_deceased', true)
+                .neq('is_family', true);
+              console.log('Direct database query result:', vacantMembers);
+              console.log('Query returned', vacantMembers.data?.length, 'members');
+              if (!vacantMembers.error && vacantMembers.data && vacantMembers.data.length > 0) {
+                console.log('Found', vacantMembers.data.length, 'members for priest');
+                // Sort on client side by surname, then first_name
+                const sortedMembers = vacantMembers.data.sort((a, b) => {
+                  const surnameCompare = (a.surname || '').localeCompare(b.surname || '');
+                  if (surnameCompare !== 0) return surnameCompare;
+                  return (a.first_name || '').localeCompare(b.first_name || '');
+                });
+                shepherdTargets = sortedMembers.map(member => {
+                  // Format role prefix similar to how RPC returns it
+                  let rolePrefix = member.role_group;
+                  // Create abbreviation for role (e.g., "Sister" -> "Sr", "Brother" -> "Br")
+                  const roleAbbrev = rolePrefix.startsWith('Sister') ? 'Sr' : rolePrefix.startsWith('Brother') ? 'Br' : 
+                                     rolePrefix.startsWith('Elder') ? 'El' : rolePrefix.startsWith('Underdeacon') ? 'Ud' : 'Mb';
+                  const displayName = `${rolePrefix} (${roleAbbrev}): ${member.first_name} ${member.surname}`;
+                  return {
+                    member_id: member.member_id,
+                    target_name: displayName,
+                    target_kind: 'member',
+                    congregation_name: congregationInfo.congregation_name,
+                    role_group: member.role_group,
+                    is_family: member.is_family
+                  };
+                });
+                console.log('Fallback produced', shepherdTargets.length, 'targets');
+              } else {
+                console.log('Query returned no data or error:', vacantMembers.error || 'No data');
+              }
+            } else {
+              console.log('Congregation info not found');
+            }
+          } catch (fallbackError) {
+            console.error('Fallback query for priest allocations failed:', fallbackError);
+          }
+        }
         if (!isSystemAdmin && !supervisor) {
           const names = new Set(shepherdTargets.map(target => target.congregation_name));
           const congregations = cachedCongregations.filter(item => names.has(item.congregation_name))
@@ -13984,6 +14581,8 @@
         const reportType = reportSelect.value;
         const congregationSelect = document.getElementById('officer-census-congregation');
         const selectedCongregation = congregationSelect.value;
+        const censusDateInput = document.getElementById('officer-census-date');
+        const censusDate = censusDateInput ? censusDateInput.value : '';
         if (reportType === 'congregation' && !selectedCongregation) {
           statusEl.textContent = 'Select a congregation to load its census.';
           return;
@@ -14025,7 +14624,7 @@
           const table = document.getElementById('officer-census-table');
           table.insertBefore(formatted.querySelector('colgroup'), table.firstChild);
           table.querySelector('tbody').replaceChildren(...formatted.tBodies[0].children);
-          congregationCensusData = { rows: data, congregation, periodEnd: data[0].period_end };
+          congregationCensusData = { rows: data, congregation, periodEnd: data[0].period_end, censusDate };
         } else {
           renderOfficerCensusTable(data, reportType);
         }
@@ -14037,7 +14636,8 @@
             : reportSelect.selectedOptions[0].textContent;
         const scope = reportType === 'prophets' && data.every(row => !row.allocation_unavailable)
           ? ' | Officer households, not officer allocations' : '';
-        officerCensusContext = `${reportName} | ${data[0].period_start} to ${data[0].period_end}${scope}`;
+        const asOfDate = censusDate ? ` as of ${censusDate}` : '';
+        officerCensusContext = `${reportName} | ${data[0].period_start} to ${data[0].period_end}${scope}${asOfDate}`;
         statusEl.textContent = `${officerCensusContext} | Showing ${data.length} rows.`;
       } catch (err) {
         if (request !== officerCensusRequest) return;
@@ -14249,7 +14849,7 @@
       }
       printWindow.document.write('</style></head><body>');
       if (congregationCensusData) {
-        printWindow.document.write('<p id="census-context"></p><p style="font-size:8px">Onbevestig: attendance details may change status.</p>');
+        printWindow.document.write('<p id="census-context"></p><p style="font-size:8px">Unconfirmed: attendance details may change status.</p>');
       } else {
         printWindow.document.write('<h2>Census Report</h2><p id="census-context"></p><p>Unconfirmed: attendance details may change status. Dash: direct allocations unavailable.</p>');
       }
