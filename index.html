@@ -7766,9 +7766,9 @@
         const childrenSummary = ''; // Children only shown in profile, not in list
         const memberId = String(m.member_id || '');
         const canManage = isAdministrator() || isTenantAdministrator() ||
-          (!officerScope || officerScope.memberIds.has(memberId));
+          (!officerScope || officerScope.memberIds?.indexOf(memberId) !== -1);
         const canMoveToMain = transferOfficer && !isAdministrator() && canManage &&
-          (!officerScope || officerScope.memberIds.has(memberId)) &&
+          (!officerScope || officerScope.memberIds?.indexOf(memberId) !== -1) &&
           ['Brother', 'Sister', 'Youth', 'Child', 'Underdeacon', 'Underdeacon Sister'].includes(m.role_group) &&
           !m.family_main_id && !m.is_deceased;
         // Always show Edit button for active members if user can manage or is admin
